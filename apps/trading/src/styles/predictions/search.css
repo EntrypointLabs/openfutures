@@ -1,0 +1,536 @@
+.pm-layer:has(.pms) {
+  z-index: 170;
+}
+.pms-bd {
+  z-index: 106;
+}
+.pms {
+  --pms-in-h: 48px;
+  --pms-cols: 36px minmax(0, 1fr) 96px 110px 100px;
+  position: fixed;
+  z-index: 107;
+  left: 50%;
+  top: 72px;
+  width: 940px;
+  max-width: calc(100vw - 48px);
+  max-height: calc(100dvh - 112px);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--line-3);
+  border-radius: var(--pm-r);
+  box-shadow: 0 24px 64px color-mix(in srgb, var(--bg) 70%, transparent);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.4;
+  transform: translateX(-50%);
+  animation: pmPop 0.16s ease-out;
+  overflow: hidden;
+}
+.pms .pms-top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: var(--pms-in-h);
+  padding: 0 12px 0 20px;
+  border-bottom: 1px solid var(--line-2);
+}
+.pms .pms-si {
+  flex: none;
+  color: var(--text-2);
+}
+.pms .pms-in {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 17px;
+  color: var(--text);
+}
+.pms .pms-in::placeholder {
+  color: var(--text-3);
+}
+.pms .pms-x,
+.pms .pms-back,
+.pms .pms-clear {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pm-r);
+  background: transparent;
+  color: var(--text-2);
+}
+.pms .pms-x:hover,
+.pms .pms-back:hover,
+.pms .pms-clear:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.pms .pms-back,
+.pms .pms-cancel,
+.pms .pms-clear {
+  display: none;
+}
+.pms .pms-cancel {
+  flex: none;
+  height: 40px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 15px;
+  font-weight: 500;
+}
+.pms .pms-tabs {
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 46px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line-2);
+}
+.pms .pms-tab {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--pm-r);
+  background: transparent;
+  color: var(--text-2);
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.pms .pms-tab:hover {
+  color: var(--text);
+}
+.pms .pms-tab .pm-i {
+  color: var(--text-3);
+}
+.pms .pms-n {
+  font-weight: 500;
+}
+.pms .pms-n {
+  color: var(--text-3);
+}
+.pms .pms-tab.is-active {
+  background: var(--text);
+  color: var(--on-inv);
+}
+.pms .pms-tab.is-active .pm-i {
+  color: var(--on-inv);
+}
+.pms .pms-tab.is-active .pms-n {
+  color: var(--on-inv);
+  opacity: 0.6;
+}
+.pms .pms-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 8px 20px;
+  -webkit-overflow-scrolling: touch;
+}
+.pms .pms-head,
+.pms .pms-grp,
+.pms .pms-row {
+  display: grid;
+  grid-template-columns: var(--pms-cols);
+  column-gap: 12px;
+  align-items: center;
+}
+.pms .pms-head {
+  padding: 20px 10px 6px;
+}
+.pms .pms-sec + .pms-sec {
+  margin-top: 4px;
+}
+.pms .pms-ht {
+  grid-column: 1/3;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+.pms .pms-hc {
+  font-size: 14px;
+  color: var(--text-3);
+  text-align: right;
+  white-space: nowrap;
+}
+.pms .pms-grp {
+  padding: 6px 10px 6px 58px;
+}
+.pms .pms-grp .pms-ht {
+  grid-column: 1/3;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-3);
+}
+.pms .pms-grp .pms-hc {
+  font-size: 13px;
+}
+.pms .pms-row {
+  width: 100%;
+  min-height: 58px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--pm-r);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  scroll-margin: 8px 0;
+}
+.pms .pms-row.is-sub {
+  padding-left: 58px;
+}
+.pms .pms-row.is-sel {
+  background: var(--hover);
+}
+@media (hover: hover) and (pointer: fine) {
+  .pms .pms-row:hover {
+    background: var(--hover);
+  }
+}
+.pms .pms-row:focus-visible {
+  outline: 1px solid var(--line-4);
+  outline-offset: -1px;
+}
+.pms .pms-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.pms .pms-t {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pms .pms-s {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pms .pms-s.num {
+  color: var(--text-3);
+  font-size: 14px;
+}
+.pms .pms-dot {
+  font-style: normal;
+  margin: 0 7px;
+}
+.pms .pms-meta {
+  display: none;
+}
+.pms .pms-c {
+  display: block;
+  text-align: right;
+  font-size: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.pms .pms-c.is-ch,
+.pms .pms-c.is-pl,
+.pms .pms-c.is-two {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 20px;
+}
+.pms .pms-c b {
+  font-weight: 700;
+  font-size: 16px;
+}
+.pms .pms-c small {
+  font-size: 13px;
+  color: var(--text-3);
+  font-weight: 400;
+}
+.pms .pms-c.is-two {
+  display: none;
+}
+.pms .pms-c.is-pl small {
+  display: none;
+}
+.pms .pms-dl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.pms .is-up {
+  color: var(--up);
+}
+.pms .is-down {
+  color: var(--down);
+}
+.pms .pms-more {
+  display: inline-block;
+  margin: 0 10px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--text-3);
+}
+.pms .pms-more:hover {
+  text-decoration-color: var(--text);
+}
+.pms .pms-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 72px 16px;
+  text-align: center;
+}
+.pms .pms-empty b {
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.pms .pms-empty span {
+  font-size: 14px;
+  color: var(--text-3);
+}
+.pms .pms-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 40px;
+  padding: 0 16px;
+  border-top: 1px solid var(--line-2);
+  font-size: 13px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.pms .pms-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pms .pms-keys span {
+  margin-right: 12px;
+  color: var(--text-3);
+}
+.pms .pms-keys kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border: 1px solid var(--line-3);
+  border-radius: var(--pm-r);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+.pms .pms-hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 1023px) {
+  .pms .pms-hint {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  .pms {
+    left: 0;
+    top: 0;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    transform: none;
+    background: var(--bg-m);
+    animation: pmSheetUp 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .pms-bd {
+    display: none;
+  }
+  .pms .pms-top {
+    height: 56px;
+    gap: 4px;
+    padding: 0 12px 0 4px;
+  }
+  .pms .pms-si,
+  .pms .pms-x,
+  .pms .pms-foot {
+    display: none;
+  }
+  .pms .pms-back {
+    display: grid;
+    width: 44px;
+    height: 44px;
+  }
+  .pms .pms-cancel {
+    display: block;
+    margin-left: 8px;
+  }
+  .pms.has-q .pms-clear {
+    display: grid;
+    width: 32px;
+    height: 32px;
+    color: var(--text-3);
+  }
+  .pms .pms-in {
+    font-size: 16px;
+  }
+  .pms .pms-tabs {
+    height: 54px;
+    gap: 8px;
+    padding: 0 16px;
+    border-bottom: 0;
+  }
+  .pms .pms-tab {
+    height: 34px;
+    gap: 6px;
+    border: 1px solid var(--line-3);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .pms .pms-tab .pm-i {
+    display: none;
+  }
+  .pms .pms-tab.is-active {
+    border-color: var(--text);
+  }
+  .pms .pms-body {
+    padding: 0 6px calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+  .pms .pms-head,
+  .pms .pms-grp,
+  .pms .pms-row {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+  }
+  .pms .pms-head {
+    padding: 18px 10px 8px;
+  }
+  .pms .pms-hc {
+    display: none;
+  }
+  .pms .pms-hc.is-first {
+    display: block;
+    font-size: 13px;
+  }
+  .pms .is-s > .pms-head .pms-hc.is-first {
+    display: none;
+  }
+  .pms .is-s > .pms-head .pms-hc:last-child {
+    display: block;
+    font-size: 13px;
+  }
+  .pms .pms-row {
+    align-items: flex-start;
+    min-height: 64px;
+    padding: 10px;
+  }
+  .pms .pms-row.is-sub {
+    padding-left: 10px;
+  }
+  .pms .pms-grp {
+    padding: 8px 10px 4px;
+  }
+  .pms .pms-t {
+    font-size: 15px;
+    line-height: 20px;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .pms .pms-s {
+    font-size: 13px;
+    line-height: 18px;
+    margin-top: 2px;
+  }
+  .pms .pms-s.num {
+    font-size: 13px;
+  }
+  .pms .pms-dot {
+    margin: 0 5px;
+  }
+  .pms .pms-meta {
+    display: block;
+    margin-top: 1px;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--text-3);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pms .pms-c.is-wide {
+    display: none;
+  }
+  .pms .pms-c.is-two {
+    display: flex;
+  }
+  .pms .pms-c.is-pl small {
+    display: block;
+  }
+  .pms .pms-c,
+  .pms .pms-c b {
+    font-size: 15px;
+  }
+  .pms .pms-more {
+    margin: 4px 10px 0;
+    padding: 10px 0;
+  }
+}
+.pms .pms-hl {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: var(--pm-r);
+  overflow: hidden;
+}
+.pms .pms-hl img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.pms .pms-tag {
+  margin-left: 6px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--hover);
+  font-size: 11px !important;
+  font-weight: 600;
+  color: var(--text-2) !important;
+}
+.pms .pms-row.is-host .pms-dl {
+  font-size: 12px;
+}
