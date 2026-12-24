@@ -3,7 +3,7 @@ import type { AriaBoolean, TerminalViewModel } from "@/terminal/types";
 
 export function HomeSearchRow({ vm }: { vm: TerminalViewModel }) {
   return (
-    <div className="hm-searchrow">
+    <div className="hm-searchrow hm-searchrow-in">
       <div className="hm-tools hm-tools-top">
         <label className="search hm-search">
           <svg
@@ -56,10 +56,10 @@ export function HomeSearchRow({ vm }: { vm: TerminalViewModel }) {
                   <button
                     type="button"
                     className="hm-scrim"
-                    aria-label="Close sort options"
+                    aria-label="Close Sort Options"
                     onClick={vm.home?.toggleSort}
                   />
-                  <div className="hm-menu" role="listbox" aria-label="Sort markets">
+                  <div className="hm-menu" role="listbox" aria-label="Sort Markets">
                     {(vm.home?.sortGroups || []).map((sortGroup: any, i: any) => (
                       <Fragment key={i}>
                         <div className="hm-mgroup">
