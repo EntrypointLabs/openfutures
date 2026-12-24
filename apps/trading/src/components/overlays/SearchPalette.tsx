@@ -1,5 +1,4 @@
 import { useEffect, useRef, type KeyboardEvent } from "react";
-import { useEdgeFade } from "@/components/common/ScrollRegion";
 import { useDialogFocus } from "@/components/common/useDialogFocus";
 import type { TerminalViewModel } from "@/terminal/types";
 
@@ -21,7 +20,6 @@ interface SearchItem {
   c4?: string;
   c4Cls?: string;
   open: () => void;
-  hover: () => void;
 }
 
 interface SearchSection {
@@ -40,31 +38,13 @@ interface SearchTab {
   pick: () => void;
 }
 
-interface SearchSort {
-  label: string;
-  sorted: boolean;
-  pick: () => void;
-}
-
-function SectionHead({ section, sorts }: { section: SearchSection; sorts?: SearchSort[] | null }) {
+function SectionHead({ section }: { section: SearchSection }) {
   return (
-    <div className="ss-head" aria-hidden={sorts ? undefined : true}>
+    <div className="ss-head" aria-hidden="true">
       <b>{section.title}</b>
-      <span>{section.headers[0]}</span>
-      {sorts
-        ? sorts.map((sort) => (
-            <button
-              key={sort.label}
-              type="button"
-              className={"ss-sort" + (sort.sorted ? " is-on" : "")}
-              aria-pressed={sort.sorted}
-              onClick={sort.pick}
-            >
-              {sort.label}
-              <span aria-hidden="true">{sort.sorted ? " ↓" : ""}</span>
-            </button>
-          ))
-        : section.headers.slice(1).map((header) => <span key={header}>{header}</span>)}
+      {section.headers.map((header) => (
+        <span key={header}>{header}</span>
+      ))}
     </div>
   );
 }
@@ -72,27 +52,22 @@ function SectionHead({ section, sorts }: { section: SearchSection; sorts?: Searc
 function ResultRow({ item }: { item: SearchItem }) {
   if (item.kind === "more") {
     return (
-      <div
-        id={item.id}
-        role="option"
-        aria-selected={item.selected}
-        className={item.cls}
-        onClick={item.open}
-        onMouseMove={item.hover}
-      >
+      <button type="button" className={item.cls} onClick={item.open}>
         {item.title}
-      </div>
+      </button>
     );
   }
+  const option = {
+    id: item.id,
+    type: "button",
+    role: "option",
+    "aria-selected": item.selected,
+    tabIndex: -1,
+    className: item.cls,
+    onClick: item.open,
+  } as const;
   return (
-    <div
-      id={item.id}
-      role="option"
-      aria-selected={item.selected}
-      className={item.cls}
-      onClick={item.open}
-      onMouseMove={item.hover}
-    >
+    <button {...option}>
       <img className="logo" src={item.logo} alt="" />
       <span className="sr-id">
         <b>
@@ -103,24 +78,21 @@ function ResultRow({ item }: { item: SearchItem }) {
       </span>
       <span className="sr-c1 num">
         <b>{item.c1}</b>
-        {item.c1sub ? <small className={item.c1subCls}>{item.c1sub}</small> : null}
+        <small className={item.c1subCls}>{item.c1sub}</small>
       </span>
       <span className="sr-c num">{item.c2}</span>
       <span className="sr-c num">{item.c3}</span>
       <span className={`sr-c num ${item.c4Cls ?? ""}`}>{item.c4}</span>
-    </div>
+    </button>
   );
 }
 
 export function SearchPalette({ vm }: { vm: TerminalViewModel }) {
   const srch = vm.srch;
   const dialogRef = useRef<HTMLDivElement>(null);
-  const tabsRef = useRef<HTMLDivElement>(null);
   const tabs: SearchTab[] = srch?.tabs || [];
   const sections: SearchSection[] = srch?.sections || [];
-  const sorts: SearchSort[] | null = srch?.sorts ?? null;
   useDialogFocus(dialogRef, () => srch?.close(), "input");
-  useEdgeFade(tabsRef);
 
   useEffect(() => {
     if (srch?.activeId) {
@@ -129,9 +101,18 @@ export function SearchPalette({ vm }: { vm: TerminalViewModel }) {
   }, [srch?.activeId]);
 
   useEffect(() => {
-    document
-      .getElementById(srch?.activeTabId ?? "")
-      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const tab = document.getElementById(srch?.activeTabId ?? "");
+    const strip = tab?.parentElement;
+    if (!tab || !strip) {
+      return;
+    }
+    // Sideways only: the strip can be squeezed shorter than its tabs, and must not scroll down.
+    const left = tab.offsetLeft - strip.offsetLeft;
+    if (left < strip.scrollLeft) {
+      strip.scrollLeft = left;
+    } else if (left + tab.offsetWidth > strip.scrollLeft + strip.clientWidth) {
+      strip.scrollLeft = left + tab.offsetWidth - strip.clientWidth;
+    }
   }, [srch?.activeTabId]);
 
   const onTabKey = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -151,15 +132,36 @@ export function SearchPalette({ vm }: { vm: TerminalViewModel }) {
     }
     event.preventDefault();
     tabs[next].pick();
-    requestAnimationFrame(() => document.getElementById(tabs[next].id)?.focus());
+    requestAnimationFrame(() => document.getElementById(tabs[next].id)?.focus({ preventScroll: true }));
   };
 
-  const sortable = !!sorts && sections.length === 1;
+  // The results stay keyboard-driven after focus leaves the input, for example after picking a tab.
+  const onDialogKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.target instanceof HTMLInputElement) {
+      return;
+    }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      srch?.onKey(event);
+    }
+  };
 
   return (
     <>
-      <div className="srch-backdrop" aria-hidden="true" onClick={srch?.close} />
-      <div ref={dialogRef} className="srch" role="dialog" aria-modal="true" aria-label="Search">
+      <button
+        type="button"
+        className="srch-backdrop"
+        aria-label="Close Search"
+        tabIndex={-1}
+        onClick={srch?.close}
+      />
+      <div
+        ref={dialogRef}
+        className="srch"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Search"
+        onKeyDown={onDialogKey}
+      >
         <div className="srch-input">
           <svg
             width="16"
@@ -179,8 +181,8 @@ export function SearchPalette({ vm }: { vm: TerminalViewModel }) {
             value={srch?.q ?? ""}
             onChange={srch?.onQ}
             onKeyDown={srch?.onKey}
-            placeholder="Search markets, venues and positions"
-            aria-label="Search markets, venues and positions"
+            placeholder="Search Markets and Positions"
+            aria-label="Search Markets and Positions"
             aria-expanded={true}
             aria-autocomplete="list"
             aria-controls={srch?.listId}
@@ -191,7 +193,7 @@ export function SearchPalette({ vm }: { vm: TerminalViewModel }) {
           <button
             type="button"
             className="btn btn-icon sm"
-            aria-label="Close search"
+            aria-label="Close Search"
             onClick={srch?.close}
           >
             <svg
@@ -208,10 +210,9 @@ export function SearchPalette({ vm }: { vm: TerminalViewModel }) {
           </button>
         </div>
         <div
-          ref={tabsRef}
-          className="srch-tabs xscroll"
+          className="srch-tabs"
           role="tablist"
-          aria-label="Search in"
+          aria-label="Search In"
           onKeyDown={onTabKey}
         >
           {tabs.map((tab) => (
@@ -238,15 +239,19 @@ export function SearchPalette({ vm }: { vm: TerminalViewModel }) {
           aria-labelledby={srch?.activeTabId}
           tabIndex={-1}
         >
-          {sortable ? <SectionHead section={sections[0]} sorts={sorts} /> : null}
           <div id={srch?.listId} role="listbox" aria-label="Results">
             {sections.map((section) => (
-              <div key={section.key} className="srch-sec" role="group" aria-label={section.title}>
-                {sortable ? null : <SectionHead section={section} />}
+              <section
+                key={section.key}
+                className="srch-sec"
+                role="group"
+                aria-label={section.title}
+              >
+                <SectionHead section={section} />
                 {section.items.map((item) => (
                   <ResultRow key={item.id} item={item} />
                 ))}
-              </div>
+              </section>
             ))}
           </div>
           {srch?.empty ? (

@@ -3,9 +3,11 @@ import { LOGOS } from "@/assets/logos";
 import { LIVE_ORDERS, LIVE_POSITIONS } from "@/data/account";
 import { MARKETS } from "@/data/markets";
 import { PROP_ORDERS, PROP_POSITIONS } from "@/data/prop";
+import { SPOT_HOLDINGS, SPOT_ORDERS } from "@/data/spot";
 import { ColorType, createChart } from "lightweight-charts";
 import { livePrices, setLivePrices, simulatePrices } from "@/lib/prices";
 import { Store } from "@/terminal/Store";
+import { initialDevelopersState, isPortalOnly } from "@/terminal/developers/state";
 import { DEFAULT_PANE_SIZES } from "@/terminal/layout";
 import { buildViewModel } from "@/terminal/viewModel";
 
@@ -30,7 +32,11 @@ export class Terminal extends Store<AppProps, TerminalState> {
       query: "",
       obOpen: (() => {
         try {
-          if (typeof window === "undefined" || (navigator && navigator.webdriver)) {
+          if (
+            typeof window === "undefined" ||
+            (navigator && navigator.webdriver) ||
+            isPortalOnly()
+          ) {
             return false;
           } else {
             return !localStorage.getItem("openfutures-onboarded");
@@ -131,6 +137,10 @@ export class Terminal extends Store<AppProps, TerminalState> {
       ptab: props.initialTab || "positions",
       positions: LIVE_POSITIONS,
       orders: LIVE_ORDERS,
+      mode: props.initialMode === "spot" ? "spot" : "perps",
+      holdings: SPOT_HOLDINGS,
+      spotOrders: SPOT_ORDERS,
+      spotCash: 0,
       dockH:
         typeof window !== "undefined" && window.innerHeight < 760
           ? 160
@@ -152,6 +162,7 @@ export class Terminal extends Store<AppProps, TerminalState> {
       dragging: null,
       fav: {},
       now: Date.now(),
+      ...initialDevelopersState(props),
     };
     if (props.initialState) {
       Object.assign(this.state, props.initialState);
@@ -185,7 +196,7 @@ export class Terminal extends Store<AppProps, TerminalState> {
       }
       if ((e.metaKey || e.ctrlKey) && (key === "k" || key === "K")) {
         e.preventDefault();
-        self.setState({ srch: !self.state.srch, sq: "", sIdx: 0, sMore: null });
+        self.setState({ pmSearch: true });
         return;
       }
       if (!self.state.srch) {
@@ -273,8 +284,38 @@ export class Terminal extends Store<AppProps, TerminalState> {
       }
     } catch {}
     document.addEventListener("mouseover", this.onLogoOver);
+    this.priceAxisTimer = setInterval(() => {
+      try {
+        self.syncPriceAxis();
+      } catch {}
+    }, 150);
+    this.fitBookRows = () => {
+      const book = document.querySelector<HTMLElement>(".col-book");
+      let rows = 0;
+      if (book && book.offsetParent && !book.classList.contains("is-rail")) {
+        const firstRow = book.querySelector(".book-row");
+        const spread = book.querySelector<HTMLElement>(".book-spread");
+        if (firstRow && spread) {
+          const available =
+            book.clientHeight -
+            (firstRow.getBoundingClientRect().top - book.getBoundingClientRect().top) -
+            spread.offsetHeight -
+            8;
+          rows = Math.max(6, Math.min(40, Math.floor(available / 2 / 24)));
+        }
+      }
+      if (rows !== self.bookRowsFit) {
+        self.bookRowsFit = rows;
+        self.setState({});
+      }
+    };
+    this.bookRowsTimer = setInterval(this.fitBookRows, 500);
+    window.addEventListener("resize", this.fitBookRows);
   }
   componentWillUnmount() {
+    clearInterval(this.priceAxisTimer);
+    clearInterval(this.bookRowsTimer);
+    window.removeEventListener("resize", this.fitBookRows);
     try {
       if (this._lw) {
         this._lw.remove();
@@ -920,7 +961,9 @@ export class Terminal extends Store<AppProps, TerminalState> {
           if (Math.abs(width - lastWidth) > 40 && component._lw) {
             lastWidth = width;
             requestAnimationFrame(() => {
-              component.applyVisibleRange();
+              try {
+                component._lw.timeScale().fitContent();
+              } catch {}
             });
           }
         });
@@ -1012,7 +1055,92 @@ export class Terminal extends Store<AppProps, TerminalState> {
       this.syncTA(data, colors);
     }
   }
-  /** Shows the selected range, or the most recent bars when none is selected. */
+  /** Draws the price labels over the plot, which runs edge to edge with no axis column. */
+  syncPriceAxis() {
+    const chart = this._lw;
+    const series = this._lwMain;
+    const host: HTMLElement | null = this._lwEl;
+    if (!chart || !series || !host || !host.isConnected) {
+      return;
+    }
+    if (this._axisChart !== chart) {
+      chart.applyOptions({
+        rightPriceScale: { visible: false },
+        leftPriceScale: { visible: false },
+        grid: { horzLines: { visible: false } },
+      });
+      this._axisChart = chart;
+      this._axisSig = "";
+    }
+    let overlay = host.querySelector<HTMLElement>(":scope > .of-yov");
+    if (!overlay) {
+      overlay = document.createElement("div");
+      overlay.className = "of-yov num";
+      overlay.setAttribute("aria-hidden", "true");
+      if (getComputedStyle(host).position === "static") {
+        host.style.position = "relative";
+      }
+      host.appendChild(overlay);
+      this._axisSig = "";
+    }
+    let timeScaleHeight = 26;
+    try {
+      timeScaleHeight = chart.timeScale().height();
+    } catch {}
+    const plotHeight = host.clientHeight - timeScaleHeight;
+    if (plotHeight < 40) {
+      return;
+    }
+    const topPrice = series.coordinateToPrice(0);
+    const bottomPrice = series.coordinateToPrice(plotHeight);
+    if (topPrice == null || bottomPrice == null || !(topPrice > bottomPrice)) {
+      return;
+    }
+    let lastPrice: number | null = null;
+    try {
+      const points = series.data();
+      const lastPoint = points[points.length - 1];
+      lastPrice = lastPoint ? (lastPoint.close != null ? lastPoint.close : lastPoint.value) : null;
+    } catch {}
+    const signature = [topPrice, bottomPrice, plotHeight, lastPrice, host.clientWidth].join("|");
+    if (signature === this._axisSig) {
+      return;
+    }
+    this._axisSig = signature;
+    const rawStep = (topPrice - bottomPrice) / 6;
+    const magnitude = Math.pow(10, Math.floor(Math.log10(rawStep)));
+    const fraction = rawStep / magnitude;
+    const step =
+      (fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 2.5 ? 2.5 : fraction <= 5 ? 5 : 10) *
+      magnitude;
+    const decimals = Math.max(0, Math.min(8, -Math.floor(Math.log10(step) + 1e-9)));
+    const format = (price: number, digits: number) =>
+      price.toLocaleString("en-US", {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+      });
+    let html = "";
+    for (let price = Math.ceil(bottomPrice / step) * step; price <= topPrice; price += step) {
+      const y = series.priceToCoordinate(price);
+      if (y == null || y < 18 || y > plotHeight - 2) {
+        continue;
+      }
+      html += '<i style="top:' + y.toFixed(1) + 'px"><span>' + format(price, decimals) + "</span></i>";
+    }
+    if (lastPrice != null) {
+      const lastY = series.priceToCoordinate(lastPrice);
+      if (lastY != null && lastY > 8 && lastY < plotHeight) {
+        html +=
+          '<b style="top:' +
+          lastY.toFixed(1) +
+          'px">' +
+          format(lastPrice, Math.max(decimals, lastPrice < 10 ? 4 : 2)) +
+          "</b>";
+      }
+    }
+    overlay.style.bottom = timeScaleHeight + "px";
+    overlay.innerHTML = html;
+  }
   applyVisibleRange() {
     const data = this._tvData;
     if (!this._lw || !data) {
@@ -1024,14 +1152,8 @@ export class Terminal extends Store<AppProps, TerminalState> {
     try {
       if (rangeBars && rangeBars < barCount) {
         timeScale.setVisibleLogicalRange({ from: barCount - rangeBars, to: barCount + 2 });
-      } else if (rangeBars === 0 || data.recentBars >= barCount) {
-        timeScale.fitContent();
       } else {
-        // Older history stays off-screen until the user scrolls, zooms out or picks "All".
-        timeScale.setVisibleLogicalRange({
-          from: barCount - data.recentBars - 0.5,
-          to: barCount + 2,
-        });
+        timeScale.fitContent();
       }
     } catch {}
   }
@@ -1051,6 +1173,9 @@ export class Terminal extends Store<AppProps, TerminalState> {
     }
     if (prevProps.initialVenuePanel !== props.initialVenuePanel) {
       this.setState({ vpanel: props.initialVenuePanel === "open" });
+    }
+    if (prevProps.initialMode !== props.initialMode && props.initialMode) {
+      this.setState({ mode: props.initialMode === "spot" ? "spot" : "perps" });
     }
     if (prevProps.initialTab !== props.initialTab && props.initialTab) {
       this.setState({ ptab: props.initialTab });

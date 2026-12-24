@@ -87,6 +87,7 @@ export interface DetailVenue {
 
 export interface DetailSelection {
   logo?: string;
+  footR?: string;
   name?: string;
   dotCls?: string;
   lat?: string;
@@ -106,6 +107,7 @@ export interface DetailSelection {
 
 export interface WatchDetail {
   name?: string;
+  sideSub?: string;
   sym?: string;
   logo?: string;
   vwap?: string;

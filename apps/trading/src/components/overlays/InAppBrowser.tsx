@@ -56,7 +56,7 @@ export function InAppBrowser({ vm }: { vm: TerminalViewModel }) {
             <button
               type="button"
               className="sf-aa"
-              aria-label="Text size"
+              aria-label="Text Size"
               onClick={vm.iab?.cycleText}
             >
               <span>A</span>A
@@ -110,7 +110,7 @@ export function InAppBrowser({ vm }: { vm: TerminalViewModel }) {
                 <path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
               </svg>
             </button>
-            <button type="button" className="sf-ic" aria-label="Copy link" onClick={vm.iab?.copy}>
+            <button type="button" className="sf-ic" aria-label="Copy Link" onClick={vm.iab?.copy}>
               <svg
                 width="20"
                 height="20"
@@ -151,13 +151,16 @@ export function InAppBrowser({ vm }: { vm: TerminalViewModel }) {
                   </Fragment>
                 ))}
                 <div className="rd-assets">
-                  <span>In this story</span>
+                  <span>In This Story</span>
                   {(vm.iab?.assets || []).map((asset: any, i: any) => (
                     <Fragment key={i}>
                       <div className="rd-asset">
                         <img className="logo" src={asset?.logo} alt="" />
                         <span>
-                          <b>{asset?.sym}-PERP</b>
+                          <b>
+                            {asset?.sym}
+                            {vm.sfx}
+                          </b>
                           <small className="num">
                             ${asset?.price} <span className={asset?.dir}>{asset?.chg}</span>
                           </small>
@@ -224,7 +227,10 @@ export function InAppBrowser({ vm }: { vm: TerminalViewModel }) {
                       <div className="rd-asset">
                         <img className="logo" src={asset?.logo} alt="" />
                         <span>
-                          <b>{asset?.sym}-PERP</b>
+                          <b>
+                            {asset?.sym}
+                            {vm.sfx}
+                          </b>
                           <small className="num">
                             ${asset?.price} <span className={asset?.dir}>{asset?.chg}</span>
                           </small>
@@ -277,7 +283,7 @@ export function InAppBrowser({ vm }: { vm: TerminalViewModel }) {
                       be shown here.
                     </p>
                     <button type="button" className="hm-act" onClick={vm.iab?.copy}>
-                      Copy link
+                      Copy Link
                     </button>
                   </div>
                 </>
@@ -342,7 +348,7 @@ export function InAppBrowser({ vm }: { vm: TerminalViewModel }) {
               <path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
             </svg>
           </button>
-          <button type="button" className="sf-ic" aria-label="Copy link" onClick={vm.iab?.copy}>
+          <button type="button" className="sf-ic" aria-label="Copy Link" onClick={vm.iab?.copy}>
             <svg
               width="20"
               height="20"

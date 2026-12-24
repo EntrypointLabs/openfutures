@@ -1,5 +1,6 @@
 import { MARKETS } from "@/data/markets";
 import type { TerminalState } from "@/terminal/Terminal";
+import { isPortalOnly } from "@/terminal/developers/state";
 import type { Screen } from "@/terminal/types";
 
 export const WATCH_VIEWS = ["markets", "exchanges", "funding"] as const;
@@ -13,6 +14,7 @@ export const ROUTED_KEYS = [
   "lqView",
   "account",
   "profile",
+  "predictMarket",
 ] as const;
 export type RouteState = Partial<Pick<TerminalState, (typeof ROUTED_KEYS)[number]>>;
 
@@ -37,7 +39,7 @@ function matchRoute(pathname: string, search: string): RouteState | null {
   }
   switch (section) {
     case undefined:
-      return { screen: "home" };
+      return { screen: isPortalOnly() ? "developers" : "home" };
     case "trade": {
       const account = new URLSearchParams(search).get("account") === "prop" ? "prop" : "live";
       if (!param) {
@@ -68,6 +70,14 @@ function matchRoute(pathname: string, search: string): RouteState | null {
       return param ? null : { screen: "prop", account: "prop" };
     case "profile":
       return param ? null : { screen: "profile", profile: true };
+    case "predictions":
+      return { screen: "predict", predictMarket: param || null };
+    case "positions":
+    case "activity":
+    case "watchlist":
+    case "points":
+    case "developers":
+      return param ? null : { screen: section };
     default:
       return null;
   }
@@ -98,6 +108,14 @@ function pageUrl(state: TerminalState, isMobile: boolean): string {
       return state.account === "prop" ? "/prop" : isMobile ? "/" : trade;
     case "profile":
       return isMobile || state.profile ? "/profile" : trade;
+    case "predict":
+      return "/predictions" + (state.predictMarket ? "/" + state.predictMarket : "");
+    case "positions":
+    case "activity":
+    case "watchlist":
+    case "points":
+    case "developers":
+      return "/" + screen;
     default:
       return trade;
   }
@@ -114,6 +132,12 @@ export function titleFromState(state: TerminalState, isMobile: boolean): string 
     liquidity: "Liquidity",
     prop: "Prop",
     profile: "Profile",
+    predict: "Predictions",
+    positions: "Positions",
+    activity: "Activity",
+    watchlist: "Watchlist",
+    points: "Points",
+    developers: "UltraFinance",
   };
   return (page[state.screen as Screen] || "Trade") + " · OpenFutures";
 }

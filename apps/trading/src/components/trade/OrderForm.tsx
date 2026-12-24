@@ -9,12 +9,16 @@ export function OrderForm({ vm }: { vm: TerminalViewModel }) {
       <div className="sheet-head">
         <h2>
           <img className="logo xs" src={vm.m?.logo} alt="" />
-          <span>Trade {vm.m?.sym}-PERP</span>
+          <span>
+            {"Trade "}
+            {vm.m?.sym}
+            {vm.sfx}
+          </span>
         </h2>
         <button
           type="button"
           className="btn btn-icon"
-          aria-label="Close order form"
+          aria-label="Close Order Form"
           onClick={vm.closeAll}
         >
           <svg
@@ -31,39 +35,59 @@ export function OrderForm({ vm }: { vm: TerminalViewModel }) {
         </button>
       </div>
       <div className="tp-row">
-        <button
-          type="button"
-          className="tp-btn"
-          onClick={vm.toggleMode}
-          aria-label={`Margin mode, ${vm.marginMode ?? ""}`}
-        >
-          {vm.marginMode}
-        </button>
-        <button
-          type="button"
-          className="tp-btn num"
-          aria-expanded={vm.levOpenStr as AriaBoolean}
-          onClick={vm.toggleLev}
-          aria-label={`Leverage ${vm.lev ?? ""}x`}
-        >
-          <span>{vm.lev}x</span>
-          <svg
-            width="12"
-            height="12"
-            viewBox="0 0 24 24"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-            style={{ fill: "none", stroke: "currentColor" }}
-          >
-            <path d="m6 9 6 6 6-6" />
-          </svg>
-        </button>
+        {vm.isPerps ? (
+          <>
+            <button
+              type="button"
+              className="tp-btn mm-btn"
+              onClick={vm.toggleMode}
+              aria-label={`Margin mode ${vm.marginMode ?? ""}. Switch to ${vm.mm?.other ?? ""}`}
+              title={`Switch to ${vm.mm?.other ?? ""}`}
+            >
+              <span>{vm.marginMode}</span>
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                style={{ fill: "none", stroke: "currentColor" }}
+              >
+                <path d="M7 4 3 8l4 4" />
+                <path d="M3 8h13" />
+                <path d="m17 20 4-4-4-4" />
+                <path d="M21 16H8" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className="tp-btn num"
+              aria-expanded={vm.levOpenStr as AriaBoolean}
+              onClick={vm.toggleLev}
+              aria-label={`Leverage ${vm.lev ?? ""}x`}
+            >
+              <span>{vm.lev}x</span>
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                style={{ fill: "none", stroke: "currentColor" }}
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </button>
+          </>
+        ) : null}
         <button
           type="button"
           className="btn btn-icon sm pane-tools tp-collapse"
-          aria-label="Collapse trade panel"
+          aria-label="Collapse Trade Panel"
           onClick={vm.collapseTrade}
         >
           <svg
@@ -106,37 +130,17 @@ export function OrderForm({ vm }: { vm: TerminalViewModel }) {
           </div>
         </>
       ) : null}
-      {vm.isProp ? (
-        <>
-          <button type="button" className="prop-line cr-strip num" onClick={vm.prop2?.goProp}>
-            <span className="mode-dot prop" />
-            <b>Prop</b>
-            <span>{vm.prop2?.stripText}</span>
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              strokeWidth="2"
-              strokeLinecap="round"
-              aria-hidden="true"
-              style={{ fill: "none", stroke: "currentColor" }}
-            >
-              <path d="m9 18 6-6-6-6" />
-            </svg>
-          </button>
-        </>
-      ) : null}
-      <div className="tabs tp-tabs" role="tablist" aria-label="Order type">
-        {(vm.otabs || []).map((otab: any, i: any) => (
+      <div className="tabs tp-tabs" role="tablist" aria-label="Order Type">
+        {(vm.otabs || []).map((item: any, i: any) => (
           <Fragment key={i}>
             <button
               type="button"
               role="tab"
-              className={otab?.cls}
-              aria-selected={otab?.pressed}
-              onClick={otab?.pick}
+              className={item?.cls}
+              aria-selected={item?.pressed}
+              onClick={item?.pick}
             >
-              {otab?.label}
+              {item?.label}
             </button>
           </Fragment>
         ))}
@@ -148,7 +152,19 @@ export function OrderForm({ vm }: { vm: TerminalViewModel }) {
           aria-pressed={vm.isLongStr as AriaBoolean}
           onClick={vm.pickLong}
         >
-          Buy / Long
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            style={{ fill: "none", stroke: "currentColor" }}
+          >
+            <path d="M7 17 17 7M9 7h8v8" />
+          </svg>
+          {vm.dirL?.buy}
         </button>
         <button
           type="button"
@@ -156,16 +172,31 @@ export function OrderForm({ vm }: { vm: TerminalViewModel }) {
           aria-pressed={vm.isShortStr as AriaBoolean}
           onClick={vm.pickShort}
         >
-          Sell / Short
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            style={{ fill: "none", stroke: "currentColor" }}
+          >
+            <path d="M7 7l10 10M17 9v8H9" />
+          </svg>
+          {vm.dirL?.sell}
         </button>
       </div>
       <dl className="tp-lines num">
         <div>
           <dt>Available</dt>
-          <dd>{vm.freeText} USDC</dd>
+          <dd>
+            {vm.freeText}
+            {" USDC"}
+          </dd>
         </div>
         <div>
-          <dt>Position</dt>
+          <dt>{vm.posLbl}</dt>
           <dd>{vm.posLine}</dd>
         </div>
       </dl>
@@ -192,15 +223,136 @@ export function OrderForm({ vm }: { vm: TerminalViewModel }) {
           step="1"
           value={vm.sizePct ?? ""}
           onChange={vm.onPct}
-          aria-label="Size as a percent of available"
+          aria-label="Size as a Percent of Available"
           style={parseStyle(`--fill: ${vm.sizePct ?? ""}%`)}
         />
         <span className="pct-box num">{vm.sizePct}%</span>
       </div>
-      <label className="tp-check">
-        <input type="checkbox" checked={!!vm.reduceOnly} onChange={vm.toggleReduce} />
-        Reduce only
-      </label>
+      {vm.isPerps ? (
+        <>
+          <label className="tp-check">
+            <input type="checkbox" checked={!!vm.reduceOnly} onChange={vm.toggleReduce} />
+            Reduce Only
+          </label>
+          <div className="tp-tph">
+            <label className="tp-check">
+              <input
+                type="checkbox"
+                checked={!!vm.ordTp?.on}
+                disabled={!!vm.ordTp?.disabled}
+                onChange={vm.ordTp?.toggle}
+              />
+              Take Profit / Stop Loss
+            </label>
+            <button
+              type="button"
+              className="ib"
+              aria-label="Closes your position at market when the mark price reaches your take profit or stop loss. Gain and loss are measured on your margin. Use the unit menu to enter USDC instead."
+              data-tip="Closes your position at market when the mark price reaches your take profit or stop loss. Gain and loss are measured on your margin. Use the unit menu to enter USDC instead."
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                strokeWidth="2"
+                strokeLinecap="round"
+                aria-hidden="true"
+                style={{ fill: "none", stroke: "currentColor" }}
+              >
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 11v5M12 8h.01" />
+              </svg>
+            </button>
+          </div>
+          {vm.ordTp?.on ? (
+            <>
+              <div className="tp-tpsl">
+                {(vm.ordTp?.rows || []).map((item: any, i: any) => (
+                  <Fragment key={i}>
+                    <div className="tpf">
+                      <input
+                        id={item?.pxId}
+                        type="text"
+                        inputMode="decimal"
+                        placeholder={item?.pxPh}
+                        aria-label={item?.pxPh}
+                        value={item?.px ?? ""}
+                        onChange={item?.onPx}
+                      />
+                    </div>
+                    <div className="tpf">
+                      <input
+                        id={item?.amtId}
+                        type="text"
+                        inputMode="decimal"
+                        placeholder={item?.amtPh}
+                        aria-label={item?.amtPh}
+                        value={item?.amt ?? ""}
+                        onChange={item?.onAmt}
+                      />
+                      <button
+                        type="button"
+                        className={item?.unitCls}
+                        aria-haspopup="listbox"
+                        aria-expanded={item?.openStr}
+                        aria-label={item?.unitAria}
+                        onClick={item?.toggle}
+                      >
+                        {item?.unitLabel}
+                        <svg
+                          className="dd-chev"
+                          width="12"
+                          height="12"
+                          viewBox="0 0 24 24"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                          style={{ fill: "none", stroke: "currentColor" }}
+                        >
+                          <path d="m6 9 6 6 6-6" />
+                        </svg>
+                      </button>
+                      {item != null && item.open ? (
+                        <>
+                          <button
+                            type="button"
+                            className="dd-scrim"
+                            aria-label="Close"
+                            onClick={item?.toggle}
+                          />
+                          <div className="dd-menu" role="listbox">
+                            {(item?.opts || []).map((option: any, i2: any) => (
+                              <Fragment key={i2}>
+                                <button
+                                  type="button"
+                                  role="option"
+                                  className={option?.cls}
+                                  aria-selected={option?.sel}
+                                  onClick={option?.pick}
+                                >
+                                  <span>{option?.label}</span>
+                                </button>
+                              </Fragment>
+                            ))}
+                          </div>
+                        </>
+                      ) : null}
+                    </div>
+                  </Fragment>
+                ))}
+                {vm.ordTp?.hasErr ? (
+                  <>
+                    <p className="tp-err" role="alert">
+                      {vm.ordTp?.err}
+                    </p>
+                  </>
+                ) : null}
+              </div>
+            </>
+          ) : null}
+        </>
+      ) : null}
       <button
         type="button"
         className={`cta ${vm.side ?? ""}`}
@@ -210,18 +362,34 @@ export function OrderForm({ vm }: { vm: TerminalViewModel }) {
         {vm.ctaText}
       </button>
       <dl className="tp-details num">
-        <div>
-          <dt>Liquidation Price</dt>
-          <dd>{vm.liqText}</dd>
-        </div>
+        {vm.isPerps ? (
+          <>
+            <div>
+              <dt>Liquidation Price</dt>
+              <dd>{vm.liqText}</dd>
+            </div>
+          </>
+        ) : null}
         <div>
           <dt>Order Value</dt>
           <dd>{vm.posText}</dd>
         </div>
-        <div>
-          <dt>Margin Required</dt>
-          <dd>{vm.marginReq}</dd>
-        </div>
+        {vm.isPerps ? (
+          <>
+            <div>
+              <dt>Margin Required</dt>
+              <dd>{vm.marginReq}</dd>
+            </div>
+          </>
+        ) : null}
+        {vm.isSpot ? (
+          <>
+            <div>
+              <dt>You Receive</dt>
+              <dd>{vm.recvText}</dd>
+            </div>
+          </>
+        ) : null}
         <div>
           <dt>Fees</dt>
           <dd>{vm.feeText}</dd>
@@ -243,7 +411,10 @@ export function OrderForm({ vm }: { vm: TerminalViewModel }) {
                 <span className="best-pill">Best</span>
               </>
             ) : null}
-            <small className="num">{vm.q?.count} options</small>
+            <small className="num">
+              {vm.q?.count}
+              {" options"}
+            </small>
             <svg
               className="q-chev"
               width="12"
@@ -264,26 +435,26 @@ export function OrderForm({ vm }: { vm: TerminalViewModel }) {
             <div
               className="vsel-list"
               role="listbox"
-              aria-label="Venues ranked by cost for this order"
+              aria-label="Venues Ranked by Cost for This Order"
             >
-              {(vm.q?.all || []).map((allItem: any, i: any) => (
+              {(vm.q?.all || []).map((item: any, i: any) => (
                 <Fragment key={i}>
                   <button
                     type="button"
                     role="option"
-                    className={allItem?.cls}
-                    aria-selected={allItem?.selected}
-                    onClick={allItem?.pick}
+                    className={item?.cls}
+                    aria-selected={item?.selected}
+                    onClick={item?.pick}
                   >
-                    <span className="vo-rank num">{allItem?.rank}</span>
-                    <img className="logo xs" src={allItem?.logo} data-venue="1" alt="" />
-                    <span className="vo-name">{allItem?.name}</span>
+                    <span className="vo-rank num">{item?.rank}</span>
+                    <img className="logo xs" src={item?.logo} data-venue="1" alt="" />
+                    <span className="vo-name">{item?.name}</span>
                     <span className="vo-r num">
-                      <b>{allItem?.fill}</b>
-                      <small className={allItem?.deltaCls}>{allItem?.delta}</small>
+                      <b>{item?.fill}</b>
+                      <small className={item?.deltaCls}>{item?.delta}</small>
                     </span>
                     <span className="vo-check" aria-hidden="true">
-                      {allItem != null && allItem.isSel ? (
+                      {item != null && item.isSel ? (
                         <>
                           <svg
                             width="14"

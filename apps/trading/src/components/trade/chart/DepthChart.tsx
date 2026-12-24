@@ -14,16 +14,16 @@ export function DepthChart({ vm }: { vm: TerminalViewModel }) {
           Spread <b>{vm.dz?.spread}</b>
         </span>
         <span>
-          Bids in range <b>{vm.dz?.bidTot}</b>
+          Bids in Range <b>{vm.dz?.bidTot}</b>
         </span>
         <span>
-          Asks in range <b className="down">{vm.dz?.askTot}</b>
+          Asks in Range <b className="down">{vm.dz?.askTot}</b>
         </span>
         <span>
-          Bids vs typical <b className={vm.dz?.vsBCls}>{vm.dz?.vsB}</b>
+          Bids vs Typical <b className={vm.dz?.vsBCls}>{vm.dz?.vsB}</b>
         </span>
         <span>
-          Asks vs typical <b className={vm.dz?.vsACls}>{vm.dz?.vsA}</b>
+          Asks vs Typical <b className={vm.dz?.vsACls}>{vm.dz?.vsA}</b>
         </span>
         <span className="cz-src">
           <i className="cz-key dash" />
@@ -90,7 +90,7 @@ export function DepthChart({ vm }: { vm: TerminalViewModel }) {
               strokeWidth="1.2"
               strokeDasharray="4 4"
               vectorEffect="non-scaling-stroke"
-              style={{ fill: "none", stroke: "#6f8fe0" }}
+              style={{ fill: "none", stroke: "var(--text-3)" }}
             />
           </svg>
           {vm.dz?.hov ? (
@@ -114,7 +114,7 @@ export function DepthChart({ vm }: { vm: TerminalViewModel }) {
                   Total to here <em>{vm.dz?.tTotal}</em>
                 </span>
                 <span>
-                  Distance from mid <em>{vm.dz?.tDist}</em>
+                  Distance From Mid <em>{vm.dz?.tDist}</em>
                 </span>
                 <span>
                   Typical, {vm.dz?.tfLabel} <em>{vm.dz?.tAvg}</em>

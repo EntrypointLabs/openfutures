@@ -7,7 +7,7 @@ export function SettingsSheet({ vm }: { vm: TerminalViewModel }) {
       <button
         type="button"
         className="fd-scrim"
-        aria-label="Close settings"
+        aria-label="Close Settings"
         onClick={vm.st?.close}
       />
       <div className="fd-sheet st-sheet" role="dialog" aria-label="Settings">
@@ -29,7 +29,7 @@ export function SettingsSheet({ vm }: { vm: TerminalViewModel }) {
             </svg>
           </button>
         </div>
-        <p className="ob-lbl">Order routing</p>
+        <p className="ob-lbl">Order Routing</p>
         <button
           type="button"
           className={vm.ob?.routeCls}
@@ -38,7 +38,7 @@ export function SettingsSheet({ vm }: { vm: TerminalViewModel }) {
           onClick={vm.ob?.toggleRoute}
         >
           <span>
-            <b>Smart routing</b>
+            <b>Smart Routing</b>
             <small>{vm.ob?.routeSub}</small>
           </span>
           <span className="ob-sw" aria-hidden="true">
@@ -47,7 +47,7 @@ export function SettingsSheet({ vm }: { vm: TerminalViewModel }) {
         </button>
         {vm.ob?.routeOff ? (
           <>
-            <p className="ob-lbl">Always trade on</p>
+            <p className="ob-lbl">Always Trade On</p>
             <div className="ob-venue-grid">
               {(vm.ob?.venuePick || []).map((venuePickItem: any, i: any) => (
                 <Fragment key={i}>
@@ -65,13 +65,37 @@ export function SettingsSheet({ vm }: { vm: TerminalViewModel }) {
             </div>
           </>
         ) : null}
-        <p className="ob-lbl">App mode</p>
+        <p className="ob-lbl">App Mode</p>
         <div className="ob-art-modes st-modes">
           <button
             type="button"
-            className={vm.ob?.proCls}
-            aria-pressed={vm.ob?.proStr as AriaBoolean}
-            onClick={vm.ob?.pickPro}
+            className={vm.ob?.spotCls}
+            aria-pressed={vm.ob?.spotStr as AriaBoolean}
+            onClick={vm.ob?.pickSpot}
+          >
+            <span className="obm-ic">
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                style={{ fill: "none", stroke: "currentColor" }}
+              >
+                <circle cx="12" cy="12" r="8.5" />
+                <path d="M14.6 9.4c-.5-.8-1.5-1.3-2.6-1.3-1.5 0-2.6.8-2.6 1.9 0 2.6 5.3 1.3 5.3 4 0 1.1-1.2 1.9-2.7 1.9-1.2 0-2.2-.5-2.7-1.3M12 6.6v1.5M12 15.9v1.5" />
+              </svg>
+            </span>
+            <b>Spot</b>
+            <small>Buy and hold the asset itself. No leverage.</small>
+          </button>
+          <button
+            type="button"
+            className={vm.ob?.perpsCls}
+            aria-pressed={vm.ob?.perpsStr as AriaBoolean}
+            onClick={vm.ob?.pickPerps}
           >
             <span className="obm-ic">
               <svg
@@ -89,32 +113,8 @@ export function SettingsSheet({ vm }: { vm: TerminalViewModel }) {
                 <rect x="14.5" y="6" width="5" height="9" rx="1" />
               </svg>
             </span>
-            <b>Pro</b>
-            <small>Trade freely. Nothing is scored.</small>
-          </button>
-          <button
-            type="button"
-            className={vm.ob?.propCls}
-            aria-pressed={vm.ob?.propStr as AriaBoolean}
-            onClick={vm.ob?.pickProp}
-          >
-            <span className="obm-ic">
-              <svg
-                width="22"
-                height="22"
-                viewBox="0 0 24 24"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-                style={{ fill: "none", stroke: "currentColor" }}
-              >
-                <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z" />
-                <path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" />
-              </svg>
-            </span>
-            <b>Prop</b>
-            <small>Evaluations and funded accounts.</small>
+            <b>Perps</b>
+            <small>Go long or short with leverage.</small>
           </button>
         </div>
         <p className="ob-lbl">Theme</p>
@@ -149,7 +149,7 @@ export function SettingsSheet({ vm }: { vm: TerminalViewModel }) {
           </span>
         </div>
         <button type="button" className="ob-btn ghost st-replay" onClick={vm.st?.replay}>
-          Replay the introduction
+          Replay the Introduction
         </button>
       </div>
     </>

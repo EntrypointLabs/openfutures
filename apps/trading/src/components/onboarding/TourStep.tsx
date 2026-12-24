@@ -9,7 +9,7 @@ export function TourStep({ vm }: { vm: TerminalViewModel }) {
       <div className="ob-top">
         <span className="ob-step num">{vm.ob?.stepText}</span>
         <button type="button" className="ob-skip" onClick={vm.ob?.skip}>
-          Skip setup
+          Skip Setup
         </button>
       </div>
       <div
@@ -43,15 +43,15 @@ export function TourStep({ vm }: { vm: TerminalViewModel }) {
               </div>
               <div className="oar-best">
                 <LogoTile size="sm" />
-                <b>Best fill</b>
+                <b>Best Fill</b>
                 <span className="num">{vm.ob?.bestName}</span>
               </div>
             </div>
-            <h2>Every venue, one ticket</h2>
+            <h2>Every Venue, One Ticket</h2>
             <p>
-              OpenFutures compares price, fees and depth across Binance, Bybit, Hyperliquid, Lighter,
-              Variational and GMX for every order, then sends it to the cheapest one. One balance,
-              one set of positions.
+              OpenFutures compares price, fees and depth across Binance, Bybit, Hyperliquid,
+              Lighter, Variational and GMX for every order, then sends it to the cheapest one. One
+              balance, one set of positions.
             </p>
           </div>
           <div className="ob-slide" aria-hidden={vm.ob?.h2 as AriaBoolean}>
@@ -64,7 +64,7 @@ export function TourStep({ vm }: { vm: TerminalViewModel }) {
                 onClick={vm.ob?.toggleRoute}
               >
                 <span>
-                  <b>Smart routing</b>
+                  <b>Smart Routing</b>
                   <small>{vm.ob?.routeSub}</small>
                 </span>
                 <span className="ob-sw" aria-hidden="true">
@@ -73,7 +73,7 @@ export function TourStep({ vm }: { vm: TerminalViewModel }) {
               </button>
               {vm.ob?.routeOff ? (
                 <>
-                  <p className="ob-lbl">Always trade on</p>
+                  <p className="ob-lbl">Always Trade On</p>
                   <div className="ob-venue-grid">
                     {(vm.ob?.venuePick || []).map((venuePickItem: any, i: any) => (
                       <Fragment key={i}>
@@ -92,7 +92,7 @@ export function TourStep({ vm }: { vm: TerminalViewModel }) {
                 </>
               ) : null}
             </div>
-            <h2>Routing is your call</h2>
+            <h2>Routing Is Your Call</h2>
             <p>
               Smart routing is on by default. Turn it off to send every order to one venue you
               choose. Either way, you can still pick a venue for a single order from the order
@@ -103,9 +103,33 @@ export function TourStep({ vm }: { vm: TerminalViewModel }) {
             <div className="ob-art ob-art-modes">
               <button
                 type="button"
-                className={vm.ob?.proCls}
-                aria-pressed={vm.ob?.proStr as AriaBoolean}
-                onClick={vm.ob?.pickPro}
+                className={vm.ob?.spotCls}
+                aria-pressed={vm.ob?.spotStr as AriaBoolean}
+                onClick={vm.ob?.pickSpot}
+              >
+                <span className="obm-ic">
+                  <svg
+                    width="22"
+                    height="22"
+                    viewBox="0 0 24 24"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                    style={{ fill: "none", stroke: "currentColor" }}
+                  >
+                    <circle cx="12" cy="12" r="8.5" />
+                    <path d="M14.6 9.4c-.5-.8-1.5-1.3-2.6-1.3-1.5 0-2.6.8-2.6 1.9 0 2.6 5.3 1.3 5.3 4 0 1.1-1.2 1.9-2.7 1.9-1.2 0-2.2-.5-2.7-1.3M12 6.6v1.5M12 15.9v1.5" />
+                  </svg>
+                </span>
+                <b>Spot</b>
+                <small>Buy and hold the asset itself. No leverage.</small>
+              </button>
+              <button
+                type="button"
+                className={vm.ob?.perpsCls}
+                aria-pressed={vm.ob?.perpsStr as AriaBoolean}
+                onClick={vm.ob?.pickPerps}
               >
                 <span className="obm-ic">
                   <svg
@@ -123,34 +147,8 @@ export function TourStep({ vm }: { vm: TerminalViewModel }) {
                     <rect x="14.5" y="6" width="5" height="9" rx="1" />
                   </svg>
                 </span>
-                <b>Pro</b>
-                <small>Trade freely. Nothing is scored.</small>
-              </button>
-              <button
-                type="button"
-                className={vm.ob?.propCls}
-                aria-pressed={vm.ob?.propStr as AriaBoolean}
-                onClick={vm.ob?.pickProp}
-              >
-                <span className="obm-ic">
-                  <svg
-                    width="22"
-                    height="22"
-                    viewBox="0 0 24 24"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                    style={{ fill: "none", stroke: "currentColor" }}
-                  >
-                    <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z" />
-                    <path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" />
-                  </svg>
-                </span>
-                <b>Prop</b>
-                <small>
-                  Pass an evaluation, then trade the vault's capital and keep 80% of profits.
-                </small>
+                <b>Perps</b>
+                <small>Go long or short with leverage.</small>
               </button>
             </div>
             <h2>Pro or Prop</h2>
@@ -178,7 +176,7 @@ export function TourStep({ vm }: { vm: TerminalViewModel }) {
                   </Fragment>
                 ))}
               </div>
-              <p className="ob-lbl">Start your watchlist</p>
+              <p className="ob-lbl">Start Your Watchlist</p>
               <div className="ob-watch">
                 {(vm.ob?.watch || []).map((watchItem: any, i: any) => (
                   <Fragment key={i}>
@@ -195,7 +193,7 @@ export function TourStep({ vm }: { vm: TerminalViewModel }) {
                 ))}
               </div>
             </div>
-            <h2>Make it yours</h2>
+            <h2>Make It Yours</h2>
             <p>
               Pick a look and the markets you want close at hand. Starred markets show up under
               Watchlist everywhere.
@@ -212,7 +210,7 @@ export function TourStep({ vm }: { vm: TerminalViewModel }) {
                 </Fragment>
               ))}
             </div>
-            <h2>You are all set</h2>
+            <h2>You Are All Set</h2>
             <p>
               Everything here can be changed later in Settings, including replaying this
               introduction.
@@ -281,7 +279,7 @@ export function TourStep({ vm }: { vm: TerminalViewModel }) {
         {vm.ob?.isLast ? (
           <>
             <button type="button" className="ob-btn primary ob-finish" onClick={vm.ob?.finish}>
-              Start trading
+              Start Trading
             </button>
           </>
         ) : null}

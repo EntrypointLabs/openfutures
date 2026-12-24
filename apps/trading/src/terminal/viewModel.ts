@@ -1,10 +1,10 @@
 import type { Terminal } from "@/terminal/Terminal";
-import { historyCandles } from "@openfutures/core";
 import { LOGOS } from "@/assets/logos";
-import { LIVE_BALANCE, liveTradeHistory } from "@/data/account";
+import { LIVE_BALANCE, liveTradeHistory, spotTradeHistory } from "@/data/account";
 import { MARKETS } from "@/data/markets";
 import { MARKET_CATEGORIES } from "@openfutures/core";
 import { PROP_PLANS } from "@/data/prop";
+import { SPOT_MARKETS, SPOT_VENUES } from "@/data/spot";
 import { TIMEFRAMES } from "@/data/timeframes";
 import { VENUES, VENUE_COLORS } from "@/data/venues";
 import { MONTHS, WEEKDAYS, pad2 } from "@openfutures/core";
@@ -18,6 +18,7 @@ import {
   parseCompact,
 } from "@openfutures/core";
 import { ICON_PATHS, type IconName } from "@/lib/icons";
+import { faceAvatar } from "@/lib/faceAvatar";
 import { identicon } from "@/lib/identicon";
 import { buildOrderBook, simulateFill } from "@openfutures/core";
 import { livePrices } from "@/lib/prices";
@@ -25,9 +26,21 @@ import { hashString, seededRandom } from "@openfutures/core";
 import { niceStep, seededPriceSeries, sparklinePath } from "@openfutures/core";
 import { renderShareCard, saveNodeSnapshot } from "@/lib/snapshot";
 import { DEFAULT_PANE_SIZES } from "@/terminal/layout";
+import { isPortalOnly } from "@/terminal/developers/state";
+import { buildDevelopersViewModel } from "@/terminal/developers/viewModel";
 import { buildLiquidityViewModel } from "@/terminal/liquidity/viewModel";
+import { leaveMarket } from "@/predict/navigation";
+import type { HostSearchData } from "@/predict/search";
+import { buildPhoneViewModel } from "@/terminal/phone/viewModel";
+import { buildPointsViewModel } from "@/terminal/points/viewModel";
 
 const seriesCache = new Map<string, number[]>();
+
+const PANEL_TAB_ICONS: Record<string, string> = {
+  positions: "M4 7h16v12H4zM9 7V5h6v2",
+  orders: "M5 4h14v16H5zM9 9h6M9 13h6M9 17h3",
+  history: "M12 7v5l3 2M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4 4v3.5h3.5",
+};
 
 /**
  * Derives everything the components render, and the handlers they call, from the terminal's state.
@@ -41,18 +54,51 @@ export function buildViewModel(terminal: Terminal) {
   if (!isMobile && state.screen === "home") {
     state = { ...state, screen: "detail" };
   }
+  if (state.screen === "developers" && isMobile && !isPortalOnly()) {
+    state = { ...state, screen: "profile" };
+  }
   if (state.account !== "prop" && state.screen === "prop") {
     state = { ...state, screen: isMobile ? "home" : "detail" };
   }
-  var market: any = MARKETS.filter((m) => m.sym === state.sym)[0];
+  const isSpotMode = state.mode === "spot";
+  const marketSuffix = isSpotMode ? "/USDC" : "-PERP";
+  const isSpot = isSpotMode;
+  const isPerps = !isSpot;
+  // The markets and venues of the mode being traded. MARKETS and VENUES are always the perp lists.
+  const tradeMarkets: any[] = isSpot ? SPOT_MARKETS : MARKETS;
+  const tradeVenues: any[] = isSpot ? SPOT_VENUES : VENUES;
+  var market: any = tradeMarkets.filter((m) => m.sym === state.sym)[0];
+  if (!market) {
+    market = tradeMarkets.filter((m) => m.sym === "ETH")[0] || tradeMarkets[0];
+    state = { ...state, sym: market.sym };
+  }
+  if (state.watchOpen && !tradeMarkets.some((m) => m.sym === state.watchOpen)) {
+    state = { ...state, watchOpen: null };
+  }
+  if (isSpot && (state.ptab === "positions" || state.ptab === "funding")) {
+    state = { ...state, ptab: "holdings" };
+  }
+  if (isPerps && state.ptab === "holdings") {
+    state = { ...state, ptab: "positions" };
+  }
+  if (isSpot && state.hmView === "positions") {
+    state = { ...state, hmView: "holdings" };
+  }
+  if (isPerps && state.hmView === "holdings") {
+    state = { ...state, hmView: "positions" };
+  }
   const timeframe = TIMEFRAMES.filter((tf) => tf.id === state.tf)[0];
   const effectiveLeverage = Math.min(state.lev, market.max);
   const isLong = state.side === "long";
-  var venueById: any = {};
+  const perpVenueById: any = {};
   VENUES.forEach((venue) => {
+    perpVenueById[venue.id] = venue;
+  });
+  var venueById: any = {};
+  tradeVenues.forEach((venue) => {
     venueById[venue.id] = venue;
   });
-  const availableVenues = VENUES.filter(
+  const availableVenues = tradeVenues.filter(
     (venue) => !market.venues || market.venues.indexOf(venue.id) > -1,
   );
   let selectedVenueId =
@@ -78,8 +124,11 @@ export function buildViewModel(terminal: Terminal) {
   function findMarket(symbol: any) {
     return MARKETS.filter((m) => m.sym === symbol)[0];
   }
+  function findTradeMarket(symbol: any) {
+    return tradeMarkets.filter((m) => m.sym === symbol)[0] || findMarket(symbol);
+  }
   function getMidPrice(symbol: any, venueId: any) {
-    const book = buildOrderBook(findMarket(symbol), venueById[venueId]);
+    const book = buildOrderBook(findMarket(symbol), perpVenueById[venueId]);
     return (book.asks[0].p + book.bids[0].p) / 2;
   }
   function sumPositions(positions: any) {
@@ -107,14 +156,26 @@ export function buildViewModel(terminal: Terminal) {
   const dayStartEquity = propAccount.dayStart || propAccount.size;
   const liveTotals = sumPositions(state.positions);
   const propTotals = sumPositions(state.propPositions || []);
-  const liveEquity = LIVE_BALANCE + liveTotals.upnl;
+  function spotPrice(symbol: any) {
+    const spotMarket = SPOT_MARKETS.filter((m) => m.sym === symbol)[0];
+    return spotMarket ? spotMarket.price : 0;
+  }
+  const cashBalance = LIVE_BALANCE + (state.spotCash || 0);
+  const heldAssets: any[] = (state.holdings || []).filter((holding: any) => holding.qty > 1e-12);
+  const holdingsValue = heldAssets.reduce(
+    (sum, holding) => sum + holding.qty * spotPrice(holding.sym),
+    0,
+  );
+  const heldHere = heldAssets.filter((holding) => holding.sym === market.sym)[0];
+  const heldQty = heldHere ? heldHere.qty : 0;
+  const liveEquity = cashBalance + holdingsValue + liveTotals.upnl;
   const propEquity = propBalance + propTotals.upnl;
   const dailyLossLeft = Math.max(0, accountSize * 0.05 - Math.max(0, dayStartEquity - propEquity));
   const maxLossLeft = Math.max(0, propEquity - accountSize * 0.9);
   const freeBalance = isPropAccount
     ? propEquity - propTotals.margin
-    : LIVE_BALANCE - liveTotals.margin;
-  const liveFreeBalance = LIVE_BALANCE - liveTotals.margin;
+    : cashBalance - liveTotals.margin;
+  const liveFreeBalance = cashBalance - liveTotals.margin;
   function makeSelectMarket(symbol: any, venueId?: any) {
     return () => {
       const venueSelection = { ...state.venue };
@@ -143,9 +204,9 @@ export function buildViewModel(terminal: Terminal) {
       watchOpen: isMobile ? null : state.watchOpen,
     });
   }
-  const avgMarketChange = MARKETS.reduce((sum, m) => sum + m.chg, 0) / MARKETS.length;
+  const avgMarketChange = tradeMarkets.reduce((sum, m) => sum + m.chg, 0) / tradeMarkets.length;
   var searchQuery = state.query.trim().toLowerCase();
-  let filteredMarkets = MARKETS.filter(
+  let filteredMarkets = tradeMarkets.filter(
     (m) =>
       !searchQuery ||
       m.sym.toLowerCase().indexOf(searchQuery) > -1 ||
@@ -164,7 +225,7 @@ export function buildViewModel(terminal: Terminal) {
     return {
       sym: m.sym,
       name: m.name,
-      lev: m.max + "x",
+      lev: isSpot ? "" : m.max + "x",
       logo: LOGOS[m.sym.toLowerCase()],
       priceText: "$" + formatPrice(m.price),
       chgText: formatChange(m.chg),
@@ -177,14 +238,14 @@ export function buildViewModel(terminal: Terminal) {
   });
   function getFlashClass(symbol: any) {
     const livePrice = livePrices[symbol];
-    const m = findMarket(symbol);
+    const m = findTradeMarket(symbol);
     if (!livePrice || !m || livePrice === m.price) {
       return "";
     } else {
       return (m.price > livePrice ? "fl-up" : "fl-dn") + ((state.tick || 0) % 2 ? "-a" : "-b");
     }
   }
-  const tickerItems = MARKETS.map((m) => ({
+  const tickerItems = tradeMarkets.map((m) => ({
     sym: m.sym,
     logo: LOGOS[m.sym.toLowerCase()],
     chgText: (m.chg >= 0 ? "+" : "") + m.chg.toFixed(2) + "%",
@@ -203,7 +264,7 @@ export function buildViewModel(terminal: Terminal) {
     };
   });
   const orderBooks: any = {};
-  VENUES.forEach((venue) => {
+  tradeVenues.forEach((venue) => {
     orderBooks[venue.id] = buildOrderBook(market, venue);
   });
   const isBuy = state.side === "long";
@@ -330,7 +391,7 @@ export function buildViewModel(terminal: Terminal) {
           ? isCheapest
             ? ""
             : "+" + formatUsd(extraCost)
-          : "Not enough depth",
+          : "Not Enough Depth",
         isCheapest: isCheapest,
         costCls: isFinite(extraCost)
           ? isCheapest
@@ -362,8 +423,8 @@ export function buildViewModel(terminal: Terminal) {
     row.selected = isSelected ? "true" : "false";
     row.cls = (isTop ? "is-top" : "") + (isSelected ? " is-selected" : "");
     row.radio = "radio" + (isSelected ? " on" : "") + (isSelected && isTop ? " top" : "");
-    row.costText = isTop ? "Lowest cost" : row.cost;
-    row.costSub = isTop ? "for this order" : row.cost === "Not enough depth" ? "" : "more";
+    row.costText = isTop ? "Lowest Cost" : row.cost;
+    row.costSub = isTop ? "for this order" : row.cost === "Not Enough Depth" ? "" : "more";
     if (isTop) {
       row.costCls = "";
     }
@@ -429,20 +490,6 @@ export function buildViewModel(terminal: Terminal) {
       value: volume,
     };
   });
-  const historyCount = Math.max(0, timeframe.history - tvBars.length);
-  const firstBarTime = tvBars[0].time;
-  const chartBars = historyCandles(
-    market.sym + timeframe.id + activeVenue.id + "history",
-    historyCount,
-    tvBars[0].open,
-    timeframe.vol,
-    baseBarVolume,
-  )
-    .map((candle, index) => ({
-      time: firstBarTime - ((historyCount - index) * timeframe.ms) / 1000,
-      ...candle,
-    }))
-    .concat(tvBars);
   const tvSymbols: any = {
     BTC: "BINANCE:BTCUSDT.P",
     ETH: "BINANCE:ETHUSDT.P",
@@ -468,8 +515,7 @@ export function buildViewModel(terminal: Terminal) {
   self._tvData = {
     sym: market.sym,
     tf: timeframe.id,
-    bars: chartBars,
-    recentBars: tvBars.length,
+    bars: tvBars,
     candle: isCandle,
     theme: state.theme || "dark",
     tvSymbol: tvSymbols[market.sym] || "BINANCE:" + market.sym + "USDT.P",
@@ -690,26 +736,43 @@ export function buildViewModel(terminal: Terminal) {
   var secondsToFunding: any = 3600 - (Math.floor(state.now / 1000) % 3600);
   const fundingCountdown =
     pad2(Math.floor(secondsToFunding / 60)) + ":" + pad2(secondsToFunding % 60);
-  const statItems = [
-    { label: "Mark Price", value: "$" + formatPrice(midPrice * 0.99998) },
-    { label: "Index Price", value: "$" + formatPrice(market.price * 0.99991) },
-    {
-      label: "24h Volume",
-      value: "$" + formatCompact((marketVolume * activeVenue.mul) / totalVenueWeight),
-    },
-    {
-      label: "Open Interest",
-      value: "$" + formatCompact((marketOpenInterest * activeVenue.mul) / totalVenueWeight),
-    },
-    { label: "Funding, next in " + fundingCountdown, value: activeVenue.fund.toFixed(4) + "%" },
-    { label: "Taker Fee", value: activeVenue.fee.toFixed(3) + "%" },
-  ];
+  const dayOpenPrice = market.price / (1 + market.chg / 100);
+  const dayHigh = Math.max(dayOpenPrice, market.price) * 1.006;
+  const dayLow = Math.min(dayOpenPrice, market.price) * 0.994;
+  const statItems = isSpot
+    ? [
+        { label: "Price", value: "$" + formatPrice(midPrice) },
+        { label: "24h High", value: "$" + formatPrice(dayHigh) },
+        { label: "24h Low", value: "$" + formatPrice(dayLow) },
+        {
+          label: "24h Volume",
+          value: "$" + formatCompact((marketVolume * activeVenue.mul) / totalVenueWeight),
+        },
+        { label: "Venues", value: String(availableVenues.length) },
+        { label: "Taker Fee", value: activeVenue.fee.toFixed(2) + "%" },
+      ]
+    : [
+        { label: "Mark Price", value: "$" + formatPrice(midPrice * 0.99998) },
+        { label: "Index Price", value: "$" + formatPrice(market.price * 0.99991) },
+        {
+          label: "24h Volume",
+          value: "$" + formatCompact((marketVolume * activeVenue.mul) / totalVenueWeight),
+        },
+        {
+          label: "Open Interest",
+          value: "$" + formatCompact((marketOpenInterest * activeVenue.mul) / totalVenueWeight),
+        },
+        { label: "Funding, next in " + fundingCountdown, value: activeVenue.fund.toFixed(4) + "%" },
+        { label: "Taker Fee", value: activeVenue.fee.toFixed(3) + "%" },
+      ];
   let askCumTotal = 0;
   let bidCumTotal = 0;
   const viewportHeight = state.vh || (typeof window !== "undefined" ? window.innerHeight : 900);
   const bookAvailableHeight =
     viewportHeight - 56 - 36 - 16 - 8 - (state.dockOpen ? state.dockH : 46);
-  const bookRowCount = Math.max(3, Math.min(12, Math.floor((bookAvailableHeight - 160) / 2 / 24)));
+  const bookRowCount =
+    self.bookRowsFit ||
+    Math.max(3, Math.min(12, Math.floor((bookAvailableHeight - 160) / 2 / 24)));
   const tickMultipliers = [1, 2, 5, 10];
   const tickMultiplier = tickMultipliers[(state.tickIdx || 0) % tickMultipliers.length];
   const tickSize = Math.pow(10, Math.floor(Math.log10(midPrice)) - 4) * tickMultiplier;
@@ -806,13 +869,13 @@ export function buildViewModel(terminal: Terminal) {
   let submitLabel = (isLong ? "Long " : "Short ") + market.sym + " at " + effectiveLeverage + "x";
   let isSubmitDisabled = false;
   if (marginAmount <= 0) {
-    submitLabel = "Enter a margin amount";
+    submitLabel = "Enter a Margin Amount";
     isSubmitDisabled = true;
   } else if (isPropAccount && propAccount.status !== "eval" && propAccount.status !== "funded") {
     submitLabel = "Start a Prop evaluation first";
     isSubmitDisabled = true;
   } else if (marginAmount > freeBalance) {
-    submitLabel = "Margin is more than your free balance";
+    submitLabel = "Margin Is More Than Your Free Balance";
     isSubmitDisabled = true;
   } else if (isPropAccount && dailyLossLeft <= 0) {
     submitLabel = "Daily loss limit reached, resets 00:00 UTC";
@@ -822,6 +885,109 @@ export function buildViewModel(terminal: Terminal) {
     isSubmitDisabled = true;
   } else if (marketFill.partial) {
     submitLabel = "Not enough liquidity on " + activeVenue.name;
+    isSubmitDisabled = true;
+  }
+  if (isSpot) {
+    submitLabel = (isLong ? "Buy " : "Sell ") + market.sym;
+    isSubmitDisabled = false;
+    if (marginAmount <= 0) {
+      submitLabel = "Enter an Amount";
+      isSubmitDisabled = true;
+    } else if (isLong && marginAmount > freeBalance) {
+      submitLabel = "Amount Is More Than Your Available USDC";
+      isSubmitDisabled = true;
+    } else if (!isLong && marginAmount > heldQty * midPrice * 1.0001) {
+      submitLabel =
+        heldQty > 0
+          ? "You hold " + formatQty(heldQty) + " " + market.sym
+          : "You do not hold any " + market.sym;
+      isSubmitDisabled = true;
+    } else if (marketFill.partial) {
+      submitLabel = "Not enough liquidity on " + activeVenue.name;
+      isSubmitDisabled = true;
+    }
+  }
+  const orderTpSlOn = !!state.tpslOn && !state.reduceOnly;
+  const sideSign = isLong ? 1 : -1;
+  const orderQty = entryPrice > 0 ? positionNotional / entryPrice : 0;
+  function parseAmount(value: any) {
+    const parsed = parseFloat(String(value ?? "").replace(/,/g, ""));
+    return isFinite(parsed) ? parsed : NaN;
+  }
+  const orderTpSlUnits: any = { tp: state.tpUnit || "pct", sl: state.slUnit || "pct" };
+  function orderTriggerPrice(kind: any, amount: any, unit: any) {
+    const direction = kind === "tp" ? 1 : -1;
+    if (!(amount >= 0) || !(entryPrice > 0)) {
+      return NaN;
+    }
+    if (unit === "pct") {
+      return entryPrice * (1 + (sideSign * direction * amount) / 100 / effectiveLeverage);
+    }
+    return orderQty > 0 ? entryPrice + (sideSign * direction * amount) / orderQty : NaN;
+  }
+  function orderTriggerAmount(kind: any, price: any, unit: any) {
+    const direction = kind === "tp" ? 1 : -1;
+    if (!(price > 0) || !(entryPrice > 0)) {
+      return NaN;
+    }
+    const move = sideSign * direction * (price - entryPrice);
+    return unit === "pct" ? (move / entryPrice) * effectiveLeverage * 100 : move * orderQty;
+  }
+  function orderTrigger(kind: any) {
+    const unit = orderTpSlUnits[kind];
+    const source = state[kind + "Src"] || "price";
+    let priceText;
+    let amountText;
+    let priceValue;
+    let amountValue;
+    if (source === "amount") {
+      amountText = state[kind + "Amt"] || "";
+      amountValue = parseAmount(amountText);
+      priceValue = orderTriggerPrice(kind, amountValue, unit);
+      priceText =
+        isFinite(priceValue) && priceValue > 0 ? formatPrice(priceValue).replace(/,/g, "") : "";
+    } else {
+      priceText = state[kind + "Px"] || "";
+      priceValue = parseAmount(priceText);
+      amountValue = orderTriggerAmount(kind, priceValue, unit);
+      amountText = isFinite(amountValue) ? amountValue.toFixed(2) : "";
+    }
+    return { px: priceText, amt: amountText, pxV: priceValue, amtV: amountValue, unit: unit };
+  }
+  const orderTp = orderTrigger("tp");
+  const orderSl = orderTrigger("sl");
+  let orderTpSlError = "";
+  if (orderTpSlOn) {
+    if (orderTp.px && !(orderTp.pxV > 0)) {
+      orderTpSlError = "Enter a valid take profit price.";
+    } else if (orderTp.px && sideSign * (orderTp.pxV - entryPrice) <= 0) {
+      orderTpSlError = "Take profit must be " + (isLong ? "above" : "below") + " your entry.";
+    } else if (orderSl.px && !(orderSl.pxV > 0)) {
+      orderTpSlError = "Enter a valid stop loss price.";
+    } else if (orderSl.px && sideSign * (entryPrice - orderSl.pxV) <= 0) {
+      orderTpSlError = "Stop loss must be " + (isLong ? "below" : "above") + " your entry.";
+    } else if (
+      orderSl.px &&
+      (isLong ? orderSl.pxV <= liquidationPrice : orderSl.pxV >= liquidationPrice)
+    ) {
+      orderTpSlError = "Stop loss is past your liquidation price.";
+    }
+  }
+  const orderTriggers = {
+    tp: orderTpSlOn && orderTp.px && orderTp.pxV > 0 ? orderTp.pxV : null,
+    sl: orderTpSlOn && orderSl.px && orderSl.pxV > 0 ? orderSl.pxV : null,
+  };
+  const clearedOrderTpSl = {
+    tpPx: "",
+    tpAmt: "",
+    tpSrc: "price",
+    slPx: "",
+    slAmt: "",
+    slSrc: "price",
+    tsDD: null,
+  };
+  if (!isSubmitDisabled && orderTpSlError) {
+    submitLabel = "Fix TP / SL";
     isSubmitDisabled = true;
   }
   const isBookAutoCollapsed = viewportWidth < 960 && !state.bookPinned;
@@ -933,8 +1099,8 @@ export function buildViewModel(terminal: Terminal) {
       sym: position.sym,
       venueId: position.venue,
       logo: LOGOS[position.sym.toLowerCase()],
-      venueLogo: venueById[position.venue].logo,
-      venueName: venueById[position.venue].name,
+      venueLogo: perpVenueById[position.venue].logo,
+      venueName: perpVenueById[position.venue].name,
       sideLabel: position.side === "long" ? "Long" : "Short",
       dirPath: position.side === "long" ? "M12 19V5M6 11l6-6 6 6" : "M12 5v14M6 13l6 6 6-6",
       sideCls: position.side,
@@ -957,14 +1123,14 @@ export function buildViewModel(terminal: Terminal) {
       },
     };
   });
-  const orders = state.orders;
-  const ordersStateKey = "orders";
+  const orders = isSpot ? state.spotOrders || [] : state.orders;
+  const ordersStateKey = isSpot ? "spotOrders" : "orders";
   const orderRows = orders.map((order: any) => ({
     sym: order.sym,
     logo: LOGOS[order.sym.toLowerCase()],
     venueLogo: venueById[order.venue].logo,
     venueName: venueById[order.venue].name,
-    sideLabel: order.side === "long" ? "Long" : "Short",
+    sideLabel: order.side === "long" ? (isSpot ? "Buy" : "Long") : isSpot ? "Sell" : "Short",
     dirPath: order.side === "long" ? "M12 19V5M6 11l6-6 6 6" : "M12 5v14M6 13l6 6 6-6",
     sideCls: order.side,
     type: order.type,
@@ -980,7 +1146,7 @@ export function buildViewModel(terminal: Terminal) {
       self.setState(update);
     },
   }));
-  const tradeHistoryRows = liveTradeHistory.map((trade) => ({
+  const tradeHistoryRows = (isSpot ? spotTradeHistory : liveTradeHistory).map((trade) => ({
     time: trade.time,
     sym: trade.sym,
     logo: LOGOS[trade.sym.toLowerCase()],
@@ -996,11 +1162,62 @@ export function buildViewModel(terminal: Terminal) {
     mobileNote:
       trade.pnl == null ? "Fee " + formatUsd(trade.fee) : formatSignedUsd(trade.pnl) + " realized",
   }));
+  const formatAbs2 = (amount: number) =>
+    Math.abs(amount).toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  const holdingRows = heldAssets
+    .map((holding) => {
+      const spotMarket = SPOT_MARKETS.filter((m) => m.sym === holding.sym)[0];
+      const price = spotMarket ? spotMarket.price : holding.avg;
+      const value = holding.qty * price;
+      const pnl = (price - holding.avg) * holding.qty;
+      const pnlPct = holding.avg ? (price / holding.avg - 1) * 100 : 0;
+      return {
+        sym: holding.sym,
+        name: spotMarket ? spotMarket.name : holding.sym,
+        logo: LOGOS[holding.sym.toLowerCase()],
+        qty: holding.qty,
+        val: value,
+        pl: pnl,
+        pc: pnlPct,
+        qtyN: formatQty(holding.qty),
+        avgN: formatPrice(holding.avg),
+        pxN: formatPrice(price),
+        valN: formatAbs2(value),
+        pnlN: (pnl >= 0 ? "+" : "-") + formatAbs2(pnl),
+        pctText: (pnlPct >= 0 ? "+" : "") + pnlPct.toFixed(2) + "%",
+        pnlCls: pnl >= 0 ? "up" : "down",
+        buy: () => {
+          self.setState({
+            mode: "spot",
+            sym: holding.sym,
+            side: "long",
+            screen: "detail",
+            sheet: isMobile ? "open" : state.sheet,
+          });
+        },
+        sell: () => {
+          self.setState({
+            mode: "spot",
+            sym: holding.sym,
+            side: "short",
+            screen: "detail",
+            sheet: isMobile ? "open" : state.sheet,
+          });
+        },
+        open: () => {
+          self.setState({ mode: "spot", sym: holding.sym, screen: "detail", hmDet: null });
+        },
+      };
+    })
+    .sort((a, b) => b.val - a.val);
   const currentPositionRow = positionRows.filter(
     (row: any) => row.sym === market.sym && row.venueId === activeVenue.id,
   )[0];
-  var equity = LIVE_BALANCE + totalUpnl;
-  const freeMargin = equity - totalMargin;
+  var equity = cashBalance + holdingsValue + totalUpnl;
+  const freeMargin = cashBalance + totalUpnl - totalMargin;
   const accountSummary = {
     equity: formatUsd(equity),
     upnl: formatSignedUsd(totalUpnl),
@@ -1009,18 +1226,29 @@ export function buildViewModel(terminal: Terminal) {
     free: formatUsd(freeMargin),
     count: positionRows.length,
   };
-  const panelTabs = [
-    ["balances", "Balances", "Balances", 0],
-    ["positions", "Positions", "Positions", positionRows.length],
-    ["orders", "Open orders", "Orders", orderRows.length],
-    ["history", "Trade history", "History", 0],
-    ["funding", "Funding history", "Funding", 0],
-    ["ohist", "Order history", "Orders", 0],
-  ].map((tab) => {
-    const id = tab[0];
+  const panelTabs = (
+    isSpot
+      ? [
+          ["balances", "Balances", "Balances", 0],
+          ["holdings", "Holdings", "Holdings", holdingRows.length],
+          ["orders", "Open Orders", "Orders", orderRows.length],
+          ["history", "Trade History", "History", 0],
+          ["ohist", "Order History", "Orders", 0],
+        ]
+      : [
+          ["balances", "Balances", "Balances", 0],
+          ["positions", "Positions", "Positions", positionRows.length],
+          ["orders", "Open Orders", "Orders", orderRows.length],
+          ["history", "Trade History", "History", 0],
+          ["funding", "Funding History", "Funding", 0],
+          ["ohist", "Order History", "Orders", 0],
+        ]
+  ).map((tab: any[]) => {
+    const id: string = tab[0];
     const isActive = state.ptab === tab[0];
     return {
       id: id,
+      ic: PANEL_TAB_ICONS[id] || "",
       label: tab[1],
       shortLabel: tab[3] ? tab[2] + " " + tab[3] : tab[2],
       count: tab[3] ? String(tab[3]) : "",
@@ -1032,7 +1260,7 @@ export function buildViewModel(terminal: Terminal) {
     };
   });
   const mobilePanelTabs = panelTabs
-    .filter((tab) => ["positions", "orders", "history"].indexOf(tab.id) > -1)
+    .filter((tab) => ["positions", "holdings", "orders", "history"].indexOf(tab.id) > -1)
     .map((tab) => ({ ...tab, cls: tab.pressed === "true" ? "is-active" : "" }));
   const bookLevels = [];
   for (let levelIndex = 0; levelIndex < 8; levelIndex++) {
@@ -1102,6 +1330,9 @@ export function buildViewModel(terminal: Terminal) {
     key: handleDockKey,
   };
   const makeNavigate = (screen2: any) => () => {
+    if (screen2 === "predict" && state.screen === "predict") {
+      leaveMarket();
+    }
     self.setState({
       screen: screen2,
       sheet: "closed",
@@ -1109,6 +1340,7 @@ export function buildViewModel(terminal: Terminal) {
       drawer: "closed",
       profile: false,
       watchOpen: null,
+      predictMarket: null,
     });
   };
   const propTotalPnl = propEquity - accountSize;
@@ -1163,7 +1395,7 @@ export function buildViewModel(terminal: Terminal) {
     floorY: (equityToY(accountSize * 0.9) / 2.4).toFixed(2),
     startY: (equityToY(accountSize) / 2.4).toFixed(2),
     kpis: [
-      { label: "Equity", value: formatUsd(propEquity), sub: "Same balance as Pro mode", cls: "" },
+      { label: "Equity", value: formatUsd(propEquity), sub: "Same Balance as Pro Mode", cls: "" },
       {
         label: "Total PnL",
         value: formatSignedUsd(propTotalPnl),
@@ -1183,7 +1415,7 @@ export function buildViewModel(terminal: Terminal) {
     ],
     rules: [
       {
-        name: "Profit target",
+        name: "Profit Target",
         status: Math.round(profitTargetPct) + "%",
         tagCls: "status pass",
         pct: profitTargetPct.toFixed(1),
@@ -1193,8 +1425,8 @@ export function buildViewModel(terminal: Terminal) {
         note: formatUsd(Math.max(0, accountSize * 0.08 - propTotalPnl)) + " to go",
       },
       {
-        name: "Daily loss limit",
-        status: dailyLoss > accountSize * 0.04 ? "Near limit" : "Safe",
+        name: "Daily Loss Limit",
+        status: dailyLoss > accountSize * 0.04 ? "Near Limit" : "Safe",
         tagCls: dailyLoss > accountSize * 0.04 ? "status warn" : "status",
         pct: ((dailyLoss / (accountSize * 0.05)) * 100).toFixed(1),
         barCls: "warn",
@@ -1203,7 +1435,7 @@ export function buildViewModel(terminal: Terminal) {
         note: "Resets 00:00 UTC",
       },
       {
-        name: "Max loss",
+        name: "Max Loss",
         status: "Safe",
         tagCls: "status",
         pct: ((totalLoss / (accountSize * 0.1)) * 100).toFixed(1),
@@ -1213,7 +1445,7 @@ export function buildViewModel(terminal: Terminal) {
         note: formatUsd(maxLossLeft) + " above floor",
       },
       {
-        name: "Trading days",
+        name: "Trading Days",
         status: "3 of 5",
         tagCls: "status",
         pct: "60",
@@ -1289,13 +1521,13 @@ export function buildViewModel(terminal: Terminal) {
     (market2) =>
       (state.wcat === "all" || market2.cat === state.wcat) && marketMatches(market2, state.wq),
   );
-  function getMarketStats(market2: any) {
-    const marketVenues = VENUES.filter(
+  function getMarketStats(market2: any, spot = false) {
+    const marketVenues = (spot ? SPOT_VENUES : VENUES).filter(
       (venue) => !market2.venues || market2.venues.indexOf(venue.id) > -1,
     );
     const totalWeight = marketVenues.reduce((sum, venue) => sum + venue.mul, 0);
     const volume = parseCompact(market2.vol);
-    const openInterest = parseCompact(market2.oi);
+    const openInterest = spot ? volume * 0.016 : parseCompact(market2.oi);
     const funding =
       (marketVenues.reduce((sum, venue) => sum + venue.fund * venue.mul, 0) / totalWeight) *
       (market2.chg >= 0 ? 1 : -0.6);
@@ -1404,7 +1636,105 @@ export function buildViewModel(terminal: Terminal) {
       },
     };
   });
-  const venueMeta: any = {
+  const spotVenueMeta: any = {
+    binance: {
+      type: "CEX",
+      chain: "Off-chain",
+      quote: "USDC",
+      interval: 1,
+      url: "binance.com/en/trade/{symbol}",
+      lat: 40,
+      ok: true,
+      maxLev: 1,
+      nat: (symbol: any) => symbol + "USDC",
+      minNotional: 5,
+      mult: 1,
+      listed: "Jul 2017",
+      tiers: 1,
+      mmr: 0,
+    },
+    coinbase: {
+      type: "CEX",
+      chain: "Off-chain",
+      quote: "USDC",
+      interval: 1,
+      url: "coinbase.com/advanced-trade/spot/{symbol}",
+      lat: 52,
+      ok: true,
+      maxLev: 1,
+      nat: (symbol: any) => symbol + "-USDC",
+      minNotional: 1,
+      mult: 1,
+      listed: "Dec 2018",
+      tiers: 1,
+      mmr: 0,
+    },
+    kraken: {
+      type: "CEX",
+      chain: "Off-chain",
+      quote: "USDC",
+      interval: 1,
+      url: "pro.kraken.com/app/trade/{symbol}",
+      lat: 66,
+      ok: true,
+      maxLev: 1,
+      nat: (symbol: any) => symbol + "/USDC",
+      minNotional: 5,
+      mult: 1,
+      listed: "Mar 2019",
+      tiers: 1,
+      mmr: 0,
+    },
+    hyperliquid: {
+      type: "DEX",
+      chain: "Hyperliquid L1",
+      quote: "USDC",
+      interval: 1,
+      url: "app.hyperliquid.xyz/trade/{symbol}",
+      lat: 61,
+      ok: true,
+      maxLev: 1,
+      nat: (symbol: any) => symbol + "/USDC",
+      minNotional: 10,
+      mult: 1,
+      listed: "Dec 2024",
+      tiers: 1,
+      mmr: 0,
+    },
+    uniswap: {
+      type: "DEX",
+      chain: "Ethereum",
+      quote: "USDC",
+      interval: 1,
+      url: "app.uniswap.org/swap",
+      lat: 380,
+      ok: false,
+      maxLev: 1,
+      nat: (symbol: any) => symbol + "/USDC",
+      minNotional: 1,
+      mult: 1,
+      listed: "Nov 2018",
+      tiers: 1,
+      mmr: 0,
+    },
+    jupiter: {
+      type: "DEX",
+      chain: "Solana",
+      quote: "USDC",
+      interval: 1,
+      url: "jup.ag/swap/{symbol}",
+      lat: 88,
+      ok: true,
+      maxLev: 1,
+      nat: (symbol: any) => symbol + "/USDC",
+      minNotional: 1,
+      mult: 1,
+      listed: "Oct 2021",
+      tiers: 1,
+      mmr: 0,
+    },
+  };
+  const perpVenueMeta: any = {
     binance: {
       type: "CEX",
       chain: "Off-chain",
@@ -1455,7 +1785,7 @@ export function buildViewModel(terminal: Terminal) {
     },
     lighter: {
       type: "DEX",
-      chain: "Ethereum ZK rollup",
+      chain: "Ethereum ZK Rollup",
       quote: "USDC",
       interval: 1,
       url: "app.lighter.xyz/trade/{symbol}",
@@ -1502,6 +1832,8 @@ export function buildViewModel(terminal: Terminal) {
       mmr: 3,
     },
   };
+  const venueMeta = perpVenueMeta;
+  const watchVenueMeta = isSpot ? spotVenueMeta : perpVenueMeta;
   function formatPct(value: any, decimals: any) {
     return (value >= 0 ? "+" : "") + value.toFixed(decimals) + "%";
   }
@@ -1526,8 +1858,8 @@ export function buildViewModel(terminal: Terminal) {
   function valueToFundingY(value: any, min: any, max: any) {
     return 190 - ((value - min) / (max - min || 1)) * 180;
   }
-  function buildMarketStats(market2: any) {
-    const aggregate = getMarketStats(market2);
+  function buildMarketStats(market2: any, spot = false) {
+    const aggregate = getMarketStats(market2, spot);
     const rng = seededRandom(hashString(market2.sym + "stats"));
     const venueStats = aggregate.avs.map((venue) => {
       const book = buildOrderBook(market2, venue);
@@ -1575,6 +1907,12 @@ export function buildViewModel(terminal: Terminal) {
   function getMarketStats2(market2: any) {
     return (marketStatsCache[market2.sym] ||= buildMarketStats(market2));
   }
+  const spotMarketStatsCache: any = {};
+  function getSheetStats(market2: any) {
+    return isSpot
+      ? (spotMarketStatsCache[market2.sym] ||= buildMarketStats(market2, true))
+      : getMarketStats2(market2);
+  }
   watchRows.forEach((row: any) => {
     const market2 = findMarket(row.sym);
     const stats = getMarketStats2(market2);
@@ -1594,8 +1932,8 @@ export function buildViewModel(terminal: Terminal) {
   });
   const watchDetail: any = { venues: [], specs: [] };
   if (state.watchOpen) {
-    const openMarket = findMarket(state.watchOpen);
-    const openStats = getMarketStats2(openMarket);
+    const openMarket = findTradeMarket(state.watchOpen);
+    const openStats = getSheetStats(openMarket);
     const openAggregate = openStats.w0;
     const rng = seededRandom(hashString(openMarket.sym + "series"));
     let weightedBasisBps = 0;
@@ -1604,7 +1942,7 @@ export function buildViewModel(terminal: Terminal) {
       .sort((a: any, b: any) => b.sh - a.sh)
       .map((venueStat: any) => {
         const venue = venueStat.v;
-        const meta = venueMeta[venue.id];
+        const meta = watchVenueMeta[venue.id];
         const book = venueStat.bb;
         const midPrice2 = venueStat.md;
         const indexPrice = openMarket.price * 0.99991;
@@ -1660,7 +1998,7 @@ export function buildViewModel(terminal: Terminal) {
       });
     const tickSize2 = Math.pow(10, Math.floor(Math.log10(openMarket.price)) - 4);
     watchDetail.specs = openStats.vm.map((venueStat: any) => {
-      const meta = venueMeta[venueStat.v.id];
+      const meta = watchVenueMeta[venueStat.v.id];
       return {
         name: venueStat.v.name,
         logo: venueStat.v.logo,
@@ -1683,6 +2021,13 @@ export function buildViewModel(terminal: Terminal) {
         status: "Trading",
       };
     });
+    // The seeded series for funding history, open interest, liquidations and volume delta are no
+    // longer shown, but the long/short ratio must still come from the same point in the sequence.
+    const venueCount = openStats.vm.length;
+    const unusedSeriesDraws = 2 * venueCount + 42 * Math.min(4, venueCount) + 43 + 96 + 40 + 48;
+    for (let i = 0; i < unusedSeriesDraws; i++) {
+      rng();
+    }
     const takerBuyVolume = openAggregate.vol * openStats.buyShare;
     const takerSellVolume = openAggregate.vol - takerBuyVolume;
     const longShortRatio = (openStats.buyShare / (1 - openStats.buyShare)) * (0.9 + rng() * 0.2);
@@ -1892,12 +2237,18 @@ export function buildViewModel(terminal: Terminal) {
       venueMeta[slowestVenue.id].lat +
       " ms",
   };
-  const weekAxis = ["7d ago", "6d", "5d", "4d", "3d", "2d", "1d", "Now"].map((t) => ({ t }));
-  const detailMetric = state.wdm || "funding";
+  const weekAxis = ["7 days ago", "5 days", "3 days", "Now"].map((t) => ({ t }));
+  const detailMetric = isSpot
+    ? state.wdm === "flow"
+      ? "flow"
+      : "vol"
+    : state.wdm && state.wdm !== "vol"
+      ? state.wdm
+      : "funding";
   const detailSubview = state.wdsv || "book";
   if (state.watchOpen) {
-    const detailMarket = findMarket(state.watchOpen);
-    const detailStats = getMarketStats2(detailMarket);
+    const detailMarket = findTradeMarket(state.watchOpen);
+    const detailStats = getSheetStats(detailMarket);
     const detailAggregate = detailStats.w0;
     const seriesRng = seededRandom(hashString(detailMarket.sym + "series2"));
     const venuesByShare = detailStats.vm.slice().sort((a: any, b: any) => b.sh - a.sh);
@@ -1911,10 +2262,10 @@ export function buildViewModel(terminal: Terminal) {
       return {
         name: venueStat.v.name,
         logo: venueStat.v.logo,
-        native: venueMeta[venueStat.v.id].nat(detailMarket.sym),
+        native: watchVenueMeta[venueStat.v.id].nat(detailMarket.sym),
         price: formatPrice(venueStat.md),
-        fund: formatPct(annualFunding, 1),
-        fundCls: annualFunding >= 0 ? "" : "down",
+        fund: isSpot ? venueStat.v.fee.toFixed(2) + "% fee" : formatPct(annualFunding, 1) + " APR",
+        fundCls: isSpot || annualFunding >= 0 ? "" : "down",
         share: (venueStat.sh * 100).toFixed(1),
         shareText: Math.round(venueStat.sh * 100) + "%",
         cls: "mx-row" + (isSelected ? " is-on" : ""),
@@ -1933,6 +2284,7 @@ export function buildViewModel(terminal: Terminal) {
     const selectedSpec: any = watchDetail.specs.filter(
       (spec: any) => spec.name === selectedVenueStat.v.name,
     )[0];
+    watchDetail.sideSub = isSpot ? "By Volume" : "By Open Interest";
     watchDetail.sel = {
       name: selectedVenueStat.v.name,
       logo: selectedVenueStat.v.logo,
@@ -1942,20 +2294,41 @@ export function buildViewModel(terminal: Terminal) {
       spread: selectedVenueRow.spread,
       basis: selectedVenueRow.basis,
       trade: selectedVenueRow.trade,
-      specs: [
-        { k: "Native symbol", v: selectedSpec.native },
-        { k: "Quote / settle", v: selectedSpec.quote },
-        { k: "Contract multiplier", v: selectedSpec.mult },
-        { k: "Tick size", v: selectedSpec.tick },
-        { k: "Step size", v: selectedSpec.step },
-        { k: "Min order", v: selectedSpec.minOrder },
-        { k: "Min notional", v: selectedSpec.minNotional },
-        { k: "Max leverage", v: selectedSpec.maxLev },
-        { k: "Leverage tiers", v: selectedSpec.tiers },
-        { k: "Maintenance margin", v: selectedSpec.mmr },
-        { k: "Funding interval", v: venueMeta[selectedVenueId2].interval + "h" },
-        { k: "Listed", v: selectedSpec.listed },
-      ],
+      footR: isSpot
+        ? "Taker fee " + selectedVenueStat.v.fee.toFixed(2) + "%"
+        : "Basis " + selectedVenueRow.basis,
+      specs: isSpot
+        ? [
+            { k: "Native Symbol", v: selectedSpec.native },
+            { k: "Quote", v: "USDC" },
+            { k: "Tick Size", v: selectedSpec.tick },
+            { k: "Step Size", v: selectedSpec.step },
+            { k: "Min Order", v: selectedSpec.minOrder },
+            { k: "Min Notional", v: selectedSpec.minNotional },
+            { k: "Taker Fee", v: selectedVenueStat.v.fee.toFixed(2) + "%" },
+            {
+              k: "Settlement",
+              v:
+                watchVenueMeta[selectedVenueId2].type === "DEX"
+                  ? "On-chain, " + watchVenueMeta[selectedVenueId2].chain
+                  : "Custodial",
+            },
+            { k: "Listed", v: selectedSpec.listed },
+          ]
+        : [
+            { k: "Native Symbol", v: selectedSpec.native },
+            { k: "Quote / Settle", v: selectedSpec.quote },
+            { k: "Contract Multiplier", v: selectedSpec.mult },
+            { k: "Tick Size", v: selectedSpec.tick },
+            { k: "Step Size", v: selectedSpec.step },
+            { k: "Min Order", v: selectedSpec.minOrder },
+            { k: "Min Notional", v: selectedSpec.minNotional },
+            { k: "Max Leverage", v: selectedSpec.maxLev },
+            { k: "Leverage Tiers", v: selectedSpec.tiers },
+            { k: "Maintenance Margin", v: selectedSpec.mmr },
+            { k: "Funding Interval", v: watchVenueMeta[selectedVenueId2].interval + "h" },
+            { k: "Listed", v: selectedSpec.listed },
+          ],
     };
     watchDetail.selBook = detailSubview === "book";
     watchDetail.selSpecs = detailSubview === "specs";
@@ -2007,6 +2380,40 @@ export function buildViewModel(terminal: Terminal) {
       chart.title = "Funding, annualized";
       chart.value = formatPct(annualizeFunding(detailStats.fAvg), 2);
       chart.valCls = detailStats.fAvg >= 0 ? "" : "down";
+      chart.x = weekAxis;
+    } else if (detailMetric === "vol") {
+      var detailVolHistory = [];
+      let volValue = detailAggregate.vol * (0.85 + seriesRng() * 0.1);
+      for (let i = 0; i < 42; i++) {
+        volValue *= 1 + (seriesRng() - 0.48) * 0.05;
+        detailVolHistory.push(volValue);
+      }
+      detailVolHistory[41] = detailAggregate.vol;
+      const volMin = Math.min.apply(null, detailVolHistory) * 0.99;
+      const volMax = Math.max.apply(null, detailVolHistory) * 1.01;
+      const volPath = buildPath(detailVolHistory, volMin, volMax);
+      chart.lines = [
+        {
+          d: volPath,
+          area: volPath + " L1000 200 L0 200 Z",
+          fill: "color-mix(in srgb, var(--text) 7%, transparent)",
+          c: "var(--text)",
+        },
+      ];
+      chart.hi = "$" + formatCompact(volMax);
+      chart.lo = "$" + formatCompact(volMin);
+      chart.title = "24h Volume";
+      chart.value = "$" + formatCompact(detailAggregate.vol);
+      chart.legend = [
+        {
+          c: "var(--text)",
+          label: "Change, 7 Days",
+          value: formatPct(
+            ((detailAggregate.vol - detailVolHistory[0]) / detailVolHistory[0]) * 100,
+            1,
+          ),
+        },
+      ];
       chart.x = weekAxis;
     } else if (detailMetric === "oi") {
       var detailOiHistory = [];
@@ -2102,7 +2509,7 @@ export function buildViewModel(terminal: Terminal) {
       chart.zero = "M0 " + valueToFundingY(0, cvdMin, cvdMax).toFixed(1) + "H1000";
       chart.hi = (cvdMax >= 0 ? "+$" : "-$") + formatCompact(Math.abs(cvdMax));
       chart.lo = (cvdMin >= 0 ? "+$" : "-$") + formatCompact(Math.abs(cvdMin));
-      chart.title = "Cumulative volume delta, 24h";
+      chart.title = "Cumulative Volume Delta, 24h";
       chart.value = (cvd >= 0 ? "+$" : "-$") + formatCompact(Math.abs(cvd));
       chart.valCls = cvd >= 0 ? "" : "down";
       chart.legend = [
@@ -2122,10 +2529,20 @@ export function buildViewModel(terminal: Terminal) {
         fmt: (value: any) => formatPct(value, 2),
       }));
       totalHours = 168;
+    } else if (detailMetric === "vol") {
+      tooltipSeries = [
+        {
+          name: "24h volume",
+          color: "var(--text)",
+          vals: detailVolHistory,
+          fmt: (value: any) => "$" + formatCompact(value),
+        },
+      ];
+      totalHours = 168;
     } else if (detailMetric === "oi") {
       tooltipSeries = [
         {
-          name: "Open interest",
+          name: "Open Interest",
           color: "var(--text)",
           vals: detailOiHistory,
           fmt: (value: any) => "$" + formatCompact(value),
@@ -2155,7 +2572,7 @@ export function buildViewModel(terminal: Terminal) {
     } else {
       tooltipSeries = [
         {
-          name: "Volume delta",
+          name: "Volume Delta",
           color: "var(--text)",
           vals: detailCvdSeries,
           fmt: (value: any) => (value >= 0 ? "+$" : "-$") + formatCompact(Math.abs(value)),
@@ -2186,7 +2603,7 @@ export function buildViewModel(terminal: Terminal) {
       chart.tip = {
         show: true,
         left: leftPct.toFixed(2),
-        side: leftPct > 55 ? "side-l" : "side-r",
+        side: leftPct > 55 ? "tip-l" : "tip-r",
         when:
           hoursAgo === 0
             ? "Now"
@@ -2201,32 +2618,52 @@ export function buildViewModel(terminal: Terminal) {
       };
     }
     watchDetail.chart = chart;
-    watchDetail.stats = [
-      { label: "Price, VWAP", value: "$" + formatPrice(detailStats.vwap), cls: "" },
-      {
-        label: "24h Range",
-        value: formatPrice(detailStats.low) + " to " + formatPrice(detailStats.high),
-        cls: "",
-      },
-      { label: "Basis", value: watchDetail.basis, cls: watchDetail.basisCls },
-      { label: "Price Gap", value: detailStats.gap.toFixed(1) + " bps", cls: "" },
-      {
-        label: "Funding Spread",
-        value: annualizeFunding(detailStats.fSpread).toFixed(1) + "% APR",
-        cls: "",
-      },
-      { label: "Long / Short", value: watchDetail.lsr, cls: "" },
-    ];
+    watchDetail.stats = isSpot
+      ? [
+          { label: "Price, VWAP", value: "$" + formatPrice(detailStats.vwap), cls: "" },
+          {
+            label: "24h Range",
+            value: formatPrice(detailStats.low) + " to " + formatPrice(detailStats.high),
+            cls: "",
+          },
+          { label: "Price Gap", value: detailStats.gap.toFixed(1) + " bps", cls: "" },
+          { label: "24h Volume", value: "$" + formatCompact(detailAggregate.vol), cls: "" },
+          { label: "Depth ±2%", value: "$" + formatCompact(detailAggregate.oi), cls: "" },
+          { label: "Taker Buys", value: Math.round(detailStats.buyShare * 100) + "%", cls: "" },
+        ]
+      : [
+          { label: "Price, VWAP", value: "$" + formatPrice(detailStats.vwap), cls: "" },
+          {
+            label: "24h Range",
+            value: formatPrice(detailStats.low) + " to " + formatPrice(detailStats.high),
+            cls: "",
+          },
+          { label: "Basis", value: watchDetail.basis, cls: watchDetail.basisCls },
+          { label: "Price Gap", value: detailStats.gap.toFixed(1) + " bps", cls: "" },
+          {
+            label: "Funding Spread",
+            value: annualizeFunding(detailStats.fSpread).toFixed(1) + "% APR",
+            cls: "",
+          },
+          { label: "Long / Short", value: watchDetail.lsr, cls: "" },
+        ];
   }
-  const metricTabs = [
-    ["funding", "Funding"],
-    ["oi", "Open Interest"],
-    ["liq", "Liquidations"],
-    ["flow", "Flow"],
-  ].map((tab) => {
+  const metricTabs = (
+    isSpot
+      ? [
+          ["vol", "Volume"],
+          ["flow", "Flow"],
+        ]
+      : [
+          ["funding", "Funding"],
+          ["oi", "Open Interest"],
+          ["liq", "Liquidations"],
+          ["flow", "Flow"],
+        ]
+  ).map((tab) => {
     const isActive = detailMetric === tab[0];
     return {
-      ic: ICON_PATHS[tab[0] as IconName],
+      ic: ICON_PATHS[tab[0] as IconName] || "M3 20h18M6 16v-4M10 16V7M14 16v-6M18 16V4",
       label: tab[1],
       cls: isActive ? "is-active" : "",
       pressed: isActive ? "true" : "false",
@@ -2277,7 +2714,7 @@ export function buildViewModel(terminal: Terminal) {
     {
       id: "c50",
       name: "Evaluation",
-      sub: "Scored on your Prop mode trades",
+      sub: "Scored on Your Prop Mode Trades",
       dot: "pa-dot orange",
       size: accountSize,
       closed: LIVE_BALANCE,
@@ -2401,7 +2838,7 @@ export function buildViewModel(terminal: Terminal) {
       (Math.max(0, propAccount2.size - equity2) / (propAccount2.size - propAccount2.floor)) * 100;
     objectives = [
       {
-        name: "Profit target",
+        name: "Profit Target",
         value: profitTargetPct2.toFixed(1) + "%",
         isBar: true,
         isSegs: false,
@@ -2411,7 +2848,7 @@ export function buildViewModel(terminal: Terminal) {
         segs: [],
       },
       {
-        name: "Max loss",
+        name: "Max Loss",
         value: lossBufferPct.toFixed(0) + "%",
         isBar: true,
         isSegs: false,
@@ -2421,13 +2858,13 @@ export function buildViewModel(terminal: Terminal) {
         segs: [],
       },
       {
-        name: "Trading days",
+        name: "Trading Days",
         value: propAccount2.days + " / 5",
         isBar: false,
         isSegs: true,
         pct: "100",
         c: "",
-        note: propAccount2.days >= 5 ? "Minimum reached" : 5 - propAccount2.days + " more needed",
+        note: propAccount2.days >= 5 ? "Minimum Reached" : 5 - propAccount2.days + " more needed",
         segs: [0, 1, 2, 3, 4].map((dayIndex) => ({
           c: dayIndex < propAccount2.days ? "var(--good)" : "var(--active)",
         })),
@@ -2438,17 +2875,17 @@ export function buildViewModel(terminal: Terminal) {
       (Math.max(0, propAccount2.size - equity2) / (propAccount2.size - propAccount2.floor)) * 100;
     objectives = [
       {
-        name: "Profit this cycle",
+        name: "Profit This Cycle",
         value: formatMoney(profit),
         isBar: true,
         isSegs: false,
         pct: Math.min(100, (profit / (propAccount2.size * 0.1)) * 100).toFixed(1),
         c: "var(--good)",
-        note: "Paid out at 80%",
+        note: "Paid Out at 80%",
         segs: [],
       },
       {
-        name: "Max loss",
+        name: "Max Loss",
         value: lossBufferPct.toFixed(0) + "%",
         isBar: true,
         isSegs: false,
@@ -2458,13 +2895,13 @@ export function buildViewModel(terminal: Terminal) {
         segs: [],
       },
       {
-        name: "Payout cycle",
+        name: "Payout Cycle",
         value: "10 / 14 days",
         isBar: false,
         isSegs: true,
         pct: "",
         c: "",
-        note: "Payout opens Oct 6",
+        note: "Payout Opens Oct 6",
         segs: [0, 1, 2, 3, 4, 5, 6].map((dayIndex) => ({
           c: dayIndex < 5 ? "var(--good)" : "var(--active)",
         })),
@@ -2595,7 +3032,7 @@ export function buildViewModel(terminal: Terminal) {
     rewardStatus: rewardProgressPct >= 100 ? "Unlocked" : "Locked",
     rewardCta:
       rewardProgressPct >= 100
-        ? "Claim funded account"
+        ? "Claim Funded Account"
         : "Unlocks at +8%, " + Math.round(rewardProgressPct) + "% there",
   };
   const quoteNotional2 = orderNotional > 0 ? orderNotional : quoteNotional;
@@ -2620,9 +3057,9 @@ export function buildViewModel(terminal: Terminal) {
       fill: "$" + formatPrice(avgFillPrice),
       delta:
         index === 0
-          ? "Best price"
-          : quote.cost === "Not enough depth"
-            ? "Not enough depth"
+          ? "Best Price"
+          : quote.cost === "Not Enough Depth"
+            ? "Not Enough Depth"
             : quote.cost + " more",
       deltaCls: index === 0 ? "good" : quote.costCls === "bad" ? "bad" : "muted",
       fee: orderNotional > 0 ? formatUsd(fill.fees) : venue.fee.toFixed(3) + "%",
@@ -2654,44 +3091,55 @@ export function buildViewModel(terminal: Terminal) {
     toggle: () => {
       self.setState({ qOpen: !state.qOpen });
     },
-    headText: orderNotional > 0 ? "Best quote found" : "Quotes for a $1,000 order",
+    headText: orderNotional > 0 ? "Best Quote Found" : "Quotes for a $1,000 order",
   };
   const priceChange24h = (market.price * market.chg) / (100 + market.chg);
-  const marketStats = [
-    { label: "Mark", value: formatPrice(midPrice * 0.99998), cls: getFlashClass(market.sym) },
-    { label: "Index", value: formatPrice(market.price * 0.99991), cls: "" },
-    {
-      label: "24h Change",
-      value:
-        (priceChange24h >= 0 ? "+" : "-") +
-        (Math.abs(priceChange24h) >= 1
-          ? Math.abs(priceChange24h).toLocaleString("en-US", {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })
-          : formatPrice(Math.abs(priceChange24h))) +
-        " / " +
-        (market.chg >= 0 ? "+" : "") +
-        market.chg.toFixed(2) +
-        "%",
-      cls: market.chg >= 0 ? "" : "down",
-    },
-    {
-      label: "24h Volume",
-      value: "$" + formatCompact((marketVolume * activeVenue.mul) / totalVenueWeight),
-      cls: "",
-    },
-    {
-      label: "Open Interest",
-      value: "$" + formatCompact((marketOpenInterest * activeVenue.mul) / totalVenueWeight),
-      cls: "",
-    },
-    {
-      label: "Funding / Next",
-      value: activeVenue.fund.toFixed(4) + "% / " + fundingCountdown,
-      cls: "",
-    },
-  ];
+  const change24hStat = {
+    label: "24h Change",
+    value:
+      (priceChange24h >= 0 ? "+" : "-") +
+      (Math.abs(priceChange24h) >= 1
+        ? Math.abs(priceChange24h).toLocaleString("en-US", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })
+        : formatPrice(Math.abs(priceChange24h))) +
+      " / " +
+      (market.chg >= 0 ? "+" : "") +
+      market.chg.toFixed(2) +
+      "%",
+    cls: market.chg >= 0 ? "" : "down",
+  };
+  const volume24hStat = {
+    label: "24h Volume",
+    value: "$" + formatCompact((marketVolume * activeVenue.mul) / totalVenueWeight),
+    cls: "",
+  };
+  const marketStats = isSpot
+    ? [
+        { label: "Price", value: formatPrice(midPrice), cls: getFlashClass(market.sym) },
+        change24hStat,
+        { label: "24h High", value: formatPrice(dayHigh), cls: "" },
+        { label: "24h Low", value: formatPrice(dayLow), cls: "" },
+        volume24hStat,
+        { label: "Taker Fee", value: activeVenue.fee.toFixed(2) + "%", cls: "" },
+      ]
+    : [
+        { label: "Mark", value: formatPrice(midPrice * 0.99998), cls: getFlashClass(market.sym) },
+        { label: "Index", value: formatPrice(market.price * 0.99991), cls: "" },
+        change24hStat,
+        volume24hStat,
+        {
+          label: "Open Interest",
+          value: "$" + formatCompact((marketOpenInterest * activeVenue.mul) / totalVenueWeight),
+          cls: "",
+        },
+        {
+          label: "Funding / Next",
+          value: activeVenue.fund.toFixed(4) + "% / " + fundingCountdown,
+          cls: "",
+        },
+      ];
   for (
     var recentTrades = [], slotWidth = Math.floor(state.now / 700), tick = slotWidth;
     recentTrades.length < 22 && tick > slotWidth - 400;
@@ -2720,34 +3168,41 @@ export function buildViewModel(terminal: Terminal) {
     }
   }
   const spread = activeBook.asks[0].p - activeBook.bids[0].p;
+  const maxOrderSize = isSpot && !isLong ? heldQty * midPrice : freeBalance;
   const fillPct =
-    freeBalance > 0
-      ? Math.max(0, Math.min(100, Math.round((marginAmount / freeBalance) * 100)))
+    maxOrderSize > 0
+      ? Math.max(0, Math.min(100, Math.round((marginAmount / maxOrderSize) * 100)))
       : 0;
   const topOfBookPrice = isLong ? activeBook.asks[0].p : activeBook.bids[0].p;
   const slippageBps2 = hasFullFill
     ? (Math.abs(marketFill.filled / marketFill.qty - topOfBookPrice) / topOfBookPrice) * 10000
     : 0;
+  const formatSigned2 = (amount: number) => (amount >= 0 ? "+" : "-") + formatAbs2(amount);
   const accountSummaries = [
     {
-      name: "Pro mode",
-      equity: formatUsd(liveEquity),
-      free: formatUsd(LIVE_BALANCE - liveTotals.margin),
-      used: formatUsd(liveTotals.margin),
-      upnl: formatSignedUsd(liveTotals.upnl),
+      asset: "USDC",
+      logo: LOGOS.usdc,
+      amount: formatAbs2(cashBalance),
+      value: formatAbs2(cashBalance),
+      avail: formatAbs2(cashBalance - liveTotals.margin),
+      used: formatAbs2(liveTotals.margin),
+      upnl: formatSigned2(liveTotals.upnl),
       upnlCls: liveTotals.upnl >= 0 ? "" : "down",
     },
-    {
-      name: "Prop mode",
-      equity: formatUsd(propEquity),
-      free: formatUsd(propEquity - propTotals.margin),
-      used: formatUsd(propTotals.margin),
-      upnl: formatSignedUsd(propTotals.upnl),
-      upnlCls: propTotals.upnl >= 0 ? "" : "down",
-    },
-  ];
+  ].concat(
+    holdingRows.map((holding) => ({
+      asset: holding.sym,
+      logo: holding.logo,
+      amount: holding.qtyN,
+      value: holding.valN,
+      avail: holding.qtyN,
+      used: "-",
+      upnl: holding.pnlN,
+      upnlCls: holding.pl >= 0 ? "" : "down",
+    })),
+  );
   const fundingPayments: any[] = [];
-  activePositions.forEach((position: any) => {
+  (isSpot ? [] : activePositions).forEach((position: any) => {
     const venue = venueById[position.venue];
     const markPrice = getMidPrice(position.sym, position.venue);
     const sideSign = position.side === "long" ? 1 : -1;
@@ -2783,7 +3238,7 @@ export function buildViewModel(terminal: Terminal) {
     }
   });
   fundingPayments.sort((a, b) => b.ts - a.ts);
-  const orderHistory = liveTradeHistory.map((trade) => ({
+  const orderHistory = (isSpot ? spotTradeHistory : liveTradeHistory).map((trade) => ({
     time: trade.time,
     sym: trade.sym,
     logo: LOGOS[trade.sym.toLowerCase()],
@@ -2809,21 +3264,23 @@ export function buildViewModel(terminal: Terminal) {
       statusCls: "st-x",
     });
   }
-  orderHistory.splice(1, 0, {
-    time: "Oct 2, 03:40",
-    sym: "ETH",
-    logo: LOGOS.eth,
-    venueLogo: venueById.lighter.logo,
-    venueName: "Lighter",
-    type: "Limit",
-    sideLabel: "Buy",
-    sideCls: "long",
-    price: "$1,950.00",
-    amount: "2 ETH",
-    filled: "0%",
-    status: "Cancelled",
-    statusCls: "st-x",
-  });
+  if (isPerps) {
+    orderHistory.splice(1, 0, {
+      time: "Oct 2, 03:40",
+      sym: "ETH",
+      logo: LOGOS.eth,
+      venueLogo: venueById.lighter.logo,
+      venueName: "Lighter",
+      type: "Limit",
+      sideLabel: "Buy",
+      sideCls: "long",
+      price: "$1,950.00",
+      amount: "2 ETH",
+      filled: "0%",
+      status: "Cancelled",
+      statusCls: "st-x",
+    });
+  }
   const visibleRowCapacity = Math.floor(((state.dockOpen ? state.dockH : 46) - 44 - 34 - 52) / 44);
   const autoPageSize = Math.max(5, Math.min(25, visibleRowCapacity));
   const pageSize2 = state.pgSize && state.pgSize !== "auto" ? state.pgSize : autoPageSize;
@@ -2876,7 +3333,7 @@ export function buildViewModel(terminal: Terminal) {
         show: true,
         empty: totalRows === 0,
         emptyText: isMarketFilterOn
-          ? "Nothing on " + market.sym + "-PERP yet."
+          ? "Nothing on " + market.sym + marketSuffix + " yet."
           : "Nothing here yet.",
         label: totalRows ? firstRow + " to " + lastRow + " of " + totalRows : "0 results",
         pages: pageItems,
@@ -2885,7 +3342,7 @@ export function buildViewModel(terminal: Terminal) {
         prevDis: currentPage <= 1,
         nextDis: currentPage >= pageCount,
         mktOn: isMarketFilterOn,
-        mktLabel: market.sym + "-PERP only",
+        mktLabel: market.sym + marketSuffix + " only",
         toggleMkt: () => {
           self.setState({ pgMkt: !state.pgMkt, pg: {} });
         },
@@ -2924,14 +3381,14 @@ export function buildViewModel(terminal: Terminal) {
   const searchTabs = [
     ["all", "All"],
     ["markets", "Markets"],
-    ["gainers", "Top gainers"],
-    ["losers", "Top losers"],
-    ["new", "Newly listed"],
-    ["venues", "Venues"],
+    ["gainers", "Top Gainers"],
+    ["losers", "Top Losers"],
+    ["new", "Newly Listed"],
+    ["volume", "Top Volume"],
+    ["oi", "Top OI"],
     ["positions", "Positions"],
   ];
   const searchTab = searchTabs.some((tab) => tab[0] === state.stab) ? state.stab : "all";
-  const marketSort = state.ssort || "vol";
   function searchState(overrides?: any) {
     return { srch: false, sq: "", sIdx: 0, sMore: null, ...(overrides || {}) };
   }
@@ -2948,21 +3405,15 @@ export function buildViewModel(terminal: Terminal) {
   }
   const frozenChange = (market2: any) =>
     self._sChg && market2.sym in self._sChg ? self._sChg[market2.sym] : market2.chg;
-  const venueQuery = paletteQuery.length >= 2 ? paletteQuery : "";
   const matchedVenues = VENUES.filter(
-    (venue) => venueQuery && venue.name.toLowerCase().indexOf(venueQuery) > -1,
+    (venue) => paletteQuery && venue.name.toLowerCase().indexOf(paletteQuery) > -1,
   );
   function venuesListing(market2: any) {
     return matchedVenues.filter(
       (venue) => !market2.venues || market2.venues.indexOf(venue.id) > -1,
     );
   }
-  const marketSortValue: any = {
-    vol: (market2: any) => getMarketStats2(market2).w0.vol,
-    oi: (market2: any) => getMarketStats2(market2).w0.oi,
-    fund: (market2: any) => getMarketStats2(market2).fAvg,
-  };
-  const matchedMarkets = !searchOpen
+  const matchedMarkets = !(searchOpen || state.pmSearch)
     ? []
     : MARKETS.filter(
         (market2) =>
@@ -2975,7 +3426,7 @@ export function buildViewModel(terminal: Terminal) {
           (paletteQuery &&
             (a.sym.toLowerCase().indexOf(paletteQuery) === 0 ? -1 : 0) -
               (b.sym.toLowerCase().indexOf(paletteQuery) === 0 ? -1 : 0)) ||
-          marketSortValue[marketSort](b) - marketSortValue[marketSort](a),
+          parseCompact(b.vol) - parseCompact(a.vol),
       );
   const listingDates: any = {
     US30: [2026, 8, 28],
@@ -3012,28 +3463,21 @@ export function buildViewModel(terminal: Terminal) {
     "Dec",
   ];
   const marketResults = matchedMarkets.map((market2) => {
-    const funding = getMarketStats2(market2).fAvg;
-    const directMatch =
-      matchesQuery(market2.sym) || matchesQuery(market2.name) || matchesQuery(market2.cat);
-    const listedOn = directMatch ? [] : venuesListing(market2);
+    const funding = getMarketStats(market2).fund;
     return {
       kind: "market",
       logo: LOGOS[market2.sym.toLowerCase()],
-      title: market2.sym + "-PERP",
-      hasTag: true,
+      title: market2.sym + marketSuffix,
+      hasTag: isPerps,
       tag: market2.max + "x",
-      sub:
-        market2.name +
-        ", " +
-        market2.cat +
-        (listedOn.length ? ", on " + listedOn.map((venue) => venue.name).join(", ") : ""),
+      sub: market2.name + ", " + market2.cat,
       mk: market2,
       c1: "$" + formatPrice(market2.price),
       c1sub: formatChange(market2.chg),
       c1subCls: market2.chg >= 0 ? "up" : "down",
-      c2: "$" + formatCompact(getMarketStats2(market2).w0.vol),
-      c3: "$" + formatCompact(getMarketStats2(market2).w0.oi),
-      c4: formatPct(funding, 4),
+      c2: market2.vol,
+      c3: market2.oi,
+      c4: (funding >= 0 ? "+" : "") + funding.toFixed(4) + "%",
       c4Cls: funding >= 0 ? "" : "down",
       open: () => {
         self.setState(searchState());
@@ -3041,47 +3485,7 @@ export function buildViewModel(terminal: Terminal) {
       },
     };
   });
-  const venueResults = !searchOpen
-    ? []
-    : VENUES.filter((venue) => {
-        const venueMeta2 = venueMeta[venue.id];
-        return (
-          matchesQuery(venue.name) ||
-          matchesQuery(venueMeta2.type) ||
-          matchesQuery(venueMeta2.chain)
-        );
-      }).map((venue: any) => {
-        const venueMeta2 = venueMeta[venue.id];
-        const venueStats = venueRows2.filter((stats) => stats.name === venue.name)[0];
-        return {
-          kind: "venue",
-          logo: venue.logo,
-          title: venue.name,
-          hasTag: true,
-          tag: venueMeta2.type,
-          sub: venueMeta2.chain + ", " + venueStats.markets + " markets",
-          c1: "$" + venueStats.volN,
-          c1sub: "",
-          c1subCls: "",
-          c2: "$" + venueStats.oiN,
-          c3: venueStats.fMin + " to " + venueStats.fMax,
-          c4: venueStats.lat,
-          c4Cls: venueMeta2.ok ? "" : "down",
-          open: () => {
-            self.setState(
-              searchState({
-                screen: "watch",
-                wview: "exchanges",
-                watchOpen: null,
-                xq: venue.name,
-                xcat: "all",
-                tpg: firstPage("venues"),
-              }),
-            );
-          },
-        };
-      });
-  const positionResults = !searchOpen
+  const positionResults = !(searchOpen || state.pmSearch)
     ? []
     : positionRows
         .filter(
@@ -3096,14 +3500,11 @@ export function buildViewModel(terminal: Terminal) {
           title: position.sym + "-PERP",
           hasTag: true,
           tag: position.levText,
-          sub:
-            position.sideLabel +
-            " on " +
-            position.venueName +
-            (isPropAccount ? ", prop account" : ""),
+          sub: position.sideLabel + " on " + position.venueName,
           c1: position.pnlText,
           c1sub: position.roeText,
           c1subCls: position.pnlCls,
+          c1Cls: position.pnlCls,
           c2: position.sizeText,
           c3: position.valueText,
           c4: position.liqText,
@@ -3118,12 +3519,13 @@ export function buildViewModel(terminal: Terminal) {
     if (!items.length) {
       return;
     }
-    const limit =
-      searchTab === "all" && state.sMore !== key && !paletteQuery ? collapsedLimit : items.length;
+    const limit = searchTab === "all" && state.sMore !== key && !paletteQuery ? collapsedLimit : 50;
     const shown = items.slice(0, limit);
     if (items.length > limit) {
       shown.push({
         kind: "more",
+        id: "sr-more-" + key,
+        cls: "ss-more",
         title: "Show all " + items.length,
         open: () => {
           self.setState({ sMore: key });
@@ -3153,38 +3555,41 @@ export function buildViewModel(terminal: Terminal) {
           listedDate.getUTCDate(),
       };
     });
+  const byVolume = marketResults
+    .slice()
+    .sort((a, b) => parseCompact(b.mk.vol) - parseCompact(a.mk.vol));
+  const byOpenInterest = marketResults
+    .slice()
+    .sort((a, b) => parseCompact(b.mk.oi) - parseCompact(a.mk.oi));
   const marketHeaders = ["Price", "24h Volume", "Open Interest", "Funding, 1h"];
   if (searchTab === "all" || searchTab === "markets") {
     addSection(
       "markets",
-      paletteQuery ? "Markets" : "Most traded markets",
+      paletteQuery ? "Markets" : "Most Traded Markets",
       marketHeaders,
       marketResults,
       5,
     );
   }
   if (searchTab === "gainers") {
-    addSection("gainers", "Top gainers, 24h", marketHeaders, gainers, 0);
+    addSection("gainers", "Top Gainers, 24h", marketHeaders, gainers, 0);
   }
   if (searchTab === "losers") {
-    addSection("losers", "Top losers, 24h", marketHeaders, losers, 0);
+    addSection("losers", "Top Losers, 24h", marketHeaders, losers, 0);
   }
   if (searchTab === "new") {
-    addSection("new", "Newly listed", marketHeaders, newListings, 0);
+    addSection("new", "Newly Listed", marketHeaders, newListings, 0);
   }
-  if (searchTab === "all" || searchTab === "venues") {
-    addSection(
-      "venues",
-      "Venues",
-      ["24h Volume", "Open Interest", "Funding Range, APR", "Latency"],
-      venueResults,
-      3,
-    );
+  if (searchTab === "volume") {
+    addSection("volume", "Top Volume, All Venues Combined", marketHeaders, byVolume, 0);
+  }
+  if (searchTab === "oi") {
+    addSection("oi", "Top Open Interest, All Venues Combined", marketHeaders, byOpenInterest, 0);
   }
   if (searchTab === "all" || searchTab === "positions") {
     addSection(
       "positions",
-      isPropAccount ? "Your prop positions" : "Your positions",
+      "Your Positions",
       ["PnL", "Size", "Value", "Liq. price"],
       positionResults,
       3,
@@ -3193,6 +3598,9 @@ export function buildViewModel(terminal: Terminal) {
   const flatItems: any[] = [];
   searchSections.forEach((section: any) => {
     section.items.forEach((item: any) => {
+      if (item.kind === "more") {
+        return;
+      }
       item.index = flatItems.length;
       item.id = "sr-opt-" + flatItems.length;
       flatItems.push(item);
@@ -3202,15 +3610,9 @@ export function buildViewModel(terminal: Terminal) {
   flatItems.forEach((item: any) => {
     const isActive = item.index === activeIndex;
     item.selected = isActive;
-    item.cls =
-      (item.kind === "more" ? "sr-row ss-more" : "sr-row") + (isActive ? " is-active" : "");
-    item.hover = () => {
-      if ((self.state.sIdx || 0) !== item.index) {
-        self.setState({ sIdx: item.index });
-      }
-    };
+    item.cls = "sr-row" + (isActive ? " is-active" : "");
   });
-  const resultCount = flatItems.filter((item: any) => item.kind !== "more").length;
+  const resultCount = flatItems.length;
   function moveSearchIndex(index: number) {
     self.setState({ sIdx: Math.max(0, Math.min(flatItems.length - 1, index)) });
   }
@@ -3223,7 +3625,7 @@ export function buildViewModel(terminal: Terminal) {
         ? "⌘K"
         : "Ctrl K",
     open: () => {
-      self.setState({ srch: true, sq: "", sIdx: 0, sMore: null, profile: false, drawer: false });
+      self.setState({ pmSearch: true });
     },
     close: () => {
       self.setState(searchState());
@@ -3256,7 +3658,7 @@ export function buildViewModel(terminal: Terminal) {
       const isActive = searchTab === tab[0];
       const count =
         tab[0] === "all"
-          ? marketResults.length + venueResults.length + positionResults.length
+          ? marketResults.length + positionResults.length
           : tab[0] === "markets"
             ? marketResults.length
             : tab[0] === "gainers"
@@ -3265,9 +3667,11 @@ export function buildViewModel(terminal: Terminal) {
                 ? losers.length
                 : tab[0] === "new"
                   ? newListings.length
-                  : tab[0] === "venues"
-                    ? venueResults.length
-                    : positionResults.length;
+                  : tab[0] === "volume"
+                    ? byVolume.length
+                    : tab[0] === "oi"
+                      ? byOpenInterest.length
+                      : positionResults.length;
       return {
         id: "st-" + tab[0],
         label: tab[1],
@@ -3280,24 +3684,10 @@ export function buildViewModel(terminal: Terminal) {
       };
     }),
     activeTabId: "st-" + searchTab,
-    sorts:
-      searchTab === "markets"
-        ? [
-            ["vol", "24h Volume"],
-            ["oi", "Open Interest"],
-            ["fund", "Funding, 1h"],
-          ].map((sort) => ({
-            label: sort[1],
-            sorted: marketSort === sort[0],
-            pick: () => {
-              self.setState({ ssort: sort[0], sIdx: 0 });
-            },
-          }))
-        : null,
     sections: searchSections,
     empty: !!paletteQuery && flatItems.length === 0,
   };
-  let chartView = state.cv || "price";
+  let chartView = isSpot && state.cv === "funding" ? "price" : state.cv || "price";
   if (chartView === "socials") {
     chartView = "price";
   }
@@ -3305,17 +3695,19 @@ export function buildViewModel(terminal: Terminal) {
     ["price", "Chart"],
     ["depth", "Depth"],
     ["funding", "Funding"],
-  ].map((tab) => {
-    const isActive = chartView === tab[0];
-    return {
-      label: tab[1],
-      cls: "cv-tab" + (isActive ? " is-on" : ""),
-      pressed: isActive ? "true" : "false",
-      pick: () => {
-        self.setState({ cv: tab[0], dzHov: null, fzHov: null });
-      },
-    };
-  });
+  ]
+    .filter((tab) => isPerps || tab[0] !== "funding")
+    .map((tab) => {
+      const isActive = chartView === tab[0];
+      return {
+        label: tab[1],
+        cls: "cv-tab" + (isActive ? " is-on" : ""),
+        pressed: isActive ? "true" : "false",
+        pick: () => {
+          self.setState({ cv: tab[0], dzHov: null, fzHov: null });
+        },
+      };
+      });
   function makeHoverHandler(stateKey: any) {
     return (e: any) => {
       const target = e.currentTarget;
@@ -3489,11 +3881,11 @@ export function buildViewModel(terminal: Terminal) {
   };
   const fundingTimeframe = TIMEFRAMES.filter((tf) => tf.id === state.tf)[0] || TIMEFRAMES[1];
   const fundingWindow: any = {
-    "15m": { n: 24, ms: 3600000, win: "Last 24 hours, hourly" },
-    "1H": { n: 96, ms: 3600000, win: "Last 4 days, hourly" },
-    "4H": { n: 90, ms: 14400000, win: "Last 15 days, 4h average" },
-    "1D": { n: 90, ms: 86400000, win: "Last 3 months, daily average" },
-    "1W": { n: 78, ms: 604800000, win: "Last 18 months, weekly average" },
+    "15m": { n: 24, ms: 3600000, win: "Last 24 Hours, Hourly" },
+    "1H": { n: 96, ms: 3600000, win: "Last 4 Days, Hourly" },
+    "4H": { n: 90, ms: 14400000, win: "Last 15 Days, 4h Average" },
+    "1D": { n: 90, ms: 86400000, win: "Last 3 Months, Daily Average" },
+    "1W": { n: 78, ms: 604800000, win: "Last 18 Months, Weekly Average" },
   }[fundingTimeframe.id];
   for (
     var sampleCount = fundingWindow.n,
@@ -3607,8 +3999,8 @@ export function buildViewModel(terminal: Terminal) {
       tDate:
         formatSampleDate(hoverIndex2, fundingWindow.ms < 86400000) +
         (fundingWindow.ms < 86400000 ? " UTC" : fundingWindow.ms > 86400000 ? " week" : ""),
-      tRateLabel: fundingWindow.ms > 3600000 ? "Avg 1h rate" : "1h rate",
-      tDir: hoverRate >= 0 ? "Longs pay shorts" : "Shorts pay longs",
+      tRateLabel: fundingWindow.ms > 3600000 ? "Avg 1h Rate" : "1h rate",
+      tDir: hoverRate >= 0 ? "Longs Pay Shorts" : "Shorts Pay Longs",
       tDirCls: hoverRate >= 0 ? "" : "down",
       tRate: formatPercent(hoverRate, 4),
       tApr: formatPercent(hoverRate * 24 * 365, 2),
@@ -3698,7 +4090,6 @@ export function buildViewModel(terminal: Terminal) {
   const favorites = state.fav || {};
   const heatmapFilters = [
     ["all", "All", () => true],
-    ["watch", "Watchlist", (market2: any) => !!favorites[market2.sym]],
     ["crypto", "Crypto", (market2: any) => market2.cat === "Crypto"],
     ["stocks", "Stocks", (market2: any) => market2.cat === "Stocks"],
     ["indices", "Indices", (market2: any) => market2.cat === "Indices"],
@@ -3712,7 +4103,7 @@ export function buildViewModel(terminal: Terminal) {
   const heatmapPredicate: any = (heatmapFilters.filter(
     (filter) => filter[0] === heatmapFilter,
   )[0] || heatmapFilters[0])[2];
-  const heatmapMarkets = MARKETS.filter(
+  const heatmapMarkets = tradeMarkets.filter(
     (market2) =>
       heatmapPredicate(market2) &&
       (!heatmapQuery ||
@@ -3772,13 +4163,13 @@ export function buildViewModel(terminal: Terminal) {
       heroCls: position.pnlCls,
       rows: [
         { k: "Size", v: position.sizeText },
-        { k: "Position value", v: position.valueText },
-        { k: "Entry price", v: position.entryText },
-        { k: "Mark price", v: position.markText },
-        { k: "Liquidation price", v: position.liqText },
+        { k: "Position Value", v: position.valueText },
+        { k: "Entry Price", v: position.entryText },
+        { k: "Mark Price", v: position.markText },
+        { k: "Liquidation Price", v: position.liqText },
         { k: "Margin", v: position.marginText },
-        { k: "Take profit", v: position.tpText || "Not set" },
-        { k: "Stop loss", v: position.slText || "Not set" },
+        { k: "Take Profit", v: position.tpText || "Not Set" },
+        { k: "Stop Loss", v: position.slText || "Not Set" },
       ],
       goMarket: () => {
         self.setState({ hmDet: null });
@@ -3792,7 +4183,7 @@ export function buildViewModel(terminal: Terminal) {
     };
   } else if (detailTarget && detailTarget.kind === "hist" && tradeHistoryRows[detailTarget.i]) {
     const historyRow = tradeHistoryRows[detailTarget.i];
-    const historyTrade = liveTradeHistory[detailTarget.i];
+    const historyTrade = (isSpot ? spotTradeHistory : liveTradeHistory)[detailTarget.i];
     const hasRealizedPnl = historyTrade && historyTrade.pnl != null;
     detailView = {
       actCls: "hd-actions hd-2",
@@ -3801,14 +4192,14 @@ export function buildViewModel(terminal: Terminal) {
       open: true,
       close: closeDetail,
       logo: historyRow.logo,
-      title: historyRow.sym + "-PERP",
+      title: historyRow.sym + marketSuffix,
       hasLev: false,
       lev: "",
       side: historyTrade.action,
       sideCls: historyTrade.side === "long" ? "long" : "short",
       venue: historyRow.venueName,
       venueLogo: historyRow.venueLogo,
-      heroLabel: hasRealizedPnl ? "Realized PnL" : "Fill price",
+      heroLabel: hasRealizedPnl ? "Realized PnL" : "Fill Price",
       hero: hasRealizedPnl ? formatSignedUsd(historyTrade.pnl!) : historyRow.priceText,
       heroSub: hasRealizedPnl ? "Closed at " + historyRow.priceText : historyRow.amountText,
       heroCls: hasRealizedPnl && historyTrade.pnl! < 0 ? "down" : "",
@@ -3836,7 +4227,7 @@ export function buildViewModel(terminal: Terminal) {
       open: true,
       close: closeDetail,
       logo: order.logo,
-      title: order.sym + "-PERP",
+      title: order.sym + marketSuffix,
       hasLev: false,
       lev: "",
       side: order.sideLabel,
@@ -3848,9 +4239,9 @@ export function buildViewModel(terminal: Terminal) {
       heroSub: order.filledText + " filled",
       heroCls: "",
       rows: [
-        { k: "Order type", v: order.type },
+        { k: "Order Type", v: order.type },
         { k: "Amount", v: order.amountText },
-        { k: "Order value", v: order.valueText },
+        { k: "Order Value", v: order.valueText },
         { k: "Filled", v: order.filledText },
         { k: "Placed", v: order.placed },
         { k: "Venue", v: order.venueName },
@@ -3932,8 +4323,8 @@ export function buildViewModel(terminal: Terminal) {
           ? "Deposit USDC"
           : "Withdraw USDC"
         : fundMode === "deposit"
-          ? "Deposit with"
-          : "Withdraw to",
+          ? "Deposit With"
+          : "Withdraw To",
     hasBack: fundStep === "crypto",
     back: () => {
       self.setState({ fundStep: null, fundToast: null });
@@ -3996,11 +4387,11 @@ export function buildViewModel(terminal: Terminal) {
       !(withdrawAmount <= availableBalance),
     wdCta: isWithdrawAddressValid
       ? withdrawAmount <= 0
-        ? "Enter an amount"
+        ? "Enter an Amount"
         : withdrawAmount > availableBalance
-          ? "More than available"
+          ? "More Than Available"
           : "Withdraw " + formatUsd(withdrawAmount)
-      : "Enter a valid address",
+      : "Enter a Valid Address",
     submit: () => {
       self.setState({
         fundToast:
@@ -4041,8 +4432,8 @@ export function buildViewModel(terminal: Terminal) {
           " / " +
           (storedPosition.sl ? "SL " + formatPrice(storedPosition.sl) : "SL -")
         : "TP / SL";
-    position.tpText = storedPosition.tp ? "$" + formatPrice(storedPosition.tp) : "Not set";
-    position.slText = storedPosition.sl ? "$" + formatPrice(storedPosition.sl) : "Not set";
+    position.tpText = storedPosition.tp ? "$" + formatPrice(storedPosition.tp) : "Not Set";
+    position.slText = storedPosition.sl ? "$" + formatPrice(storedPosition.sl) : "Not Set";
   });
   orderRows.forEach((order: any, index: any) => {
     order.share = makeShareHandler("ord", index);
@@ -4078,7 +4469,7 @@ export function buildViewModel(terminal: Terminal) {
     const shareKind = shareState.kind;
     const showUsd = state.shUsd !== false;
     const showChart = state.shChart !== false;
-    const shareThemeId = state.shTheme || "midnight";
+    const shareThemeId = state.shTheme || "ultra";
     const shareAsset: any = shareKind === "asset" ? findMarket(shareState.sym) : null;
     const shareSubject =
       shareKind === "asset"
@@ -4162,7 +4553,7 @@ export function buildViewModel(terminal: Terminal) {
       let kindLabel;
       let summaryText;
       if (shareKind === "asset") {
-        const venueCount = (shareAsset.venues || VENUES.map((venue) => venue.id)).length;
+        const venueCount = (shareAsset.venues || tradeVenues.map((venue) => venue.id)).length;
         bigText = "$" + formatPrice(shareAsset.price);
         bigClass = "is-plain";
         subText = (shareAsset.chg >= 0 ? "+" : "") + shareAsset.chg.toFixed(2) + "% today";
@@ -4170,17 +4561,18 @@ export function buildViewModel(terminal: Terminal) {
         tagText = "Up to " + shareAsset.max + "x";
         tagClass = "shc-tag t-long";
         detailText = "Best price across " + venueCount + " venues";
-        kindLabel = shareAsset.sym + "-PERP";
+        kindLabel = shareAsset.sym + marketSuffix;
         summaryText =
           "Trading " +
           shareAsset.sym +
-          "-PERP on OpenFutures: $" +
+          marketSuffix +
+          " on OpenFutures: $" +
           formatPrice(shareAsset.price) +
           " (" +
           subText +
-          "), up to " +
-          shareAsset.max +
-          "x, best price across " +
+          ")" +
+          (isSpotMode ? "" : ", up to " + shareAsset.max + "x") +
+          ", best price across " +
           venueCount +
           " venues.";
       } else if (shareKind === "pos") {
@@ -4228,7 +4620,8 @@ export function buildViewModel(terminal: Terminal) {
           (shareSubject.sideCls === "long" ? "buy" : "sell") +
           " " +
           shareSubject.sym +
-          "-PERP at " +
+          marketSuffix +
+          " at " +
           shareSubject.priceText +
           ".";
       } else {
@@ -4251,7 +4644,7 @@ export function buildViewModel(terminal: Terminal) {
           shareTrade.action +
           " " +
           shareSubject.sym +
-          "-PERP" +
+          marketSuffix +
           (isClosed
             ? ": " +
               (roePct >= 0 ? "+" : "") +
@@ -4271,7 +4664,7 @@ export function buildViewModel(terminal: Terminal) {
       const themeOptions = [
         ["midnight", "Midnight"],
         ["paper", "Paper"],
-        ["ultra", "Ultra blue"],
+        ["ultra", "Ultra Blue"],
       ];
       shareCard = {
         open: true,
@@ -4282,7 +4675,7 @@ export function buildViewModel(terminal: Terminal) {
         themeCls: "shc shc-" + shareThemeId,
         user: username,
         initials: "KT",
-        avatar: state.avatar || LOGOS.pfp,
+        avatar: state.avatar || faceAvatar("kai.trades"),
         hasPic: true,
         noPic: false,
         hasCustomPic: !!state.avatar,
@@ -4296,7 +4689,7 @@ export function buildViewModel(terminal: Terminal) {
         tag: tagText,
         tagCls: tagClass,
         logo: shareSubject.logo,
-        title: shareSubject.sym + "-PERP",
+        title: shareSubject.sym + (shareKind === "pos" ? "-PERP" : marketSuffix),
         venue: venueName,
         venueLogo: venueLogo,
         showChart: showChart,
@@ -4366,7 +4759,7 @@ export function buildViewModel(terminal: Terminal) {
           } catch {}
           self.setState({ avatar: "" });
         },
-        copyLabel: state.shCopied ? "Copied" : "Copy text",
+        copyLabel: state.shCopied ? "Copied" : "Copy Text",
         copy: () => {
           try {
             if (navigator.clipboard) {
@@ -4384,7 +4777,7 @@ export function buildViewModel(terminal: Terminal) {
             );
           } catch {}
         },
-        dlLabel: state.shBusy ? "Saving..." : "Save image",
+        dlLabel: state.shBusy ? "Saving..." : "Save Image",
         download: () => {
           self.setState({ shBusy: true });
           renderShareCard((isSaved: any) => {
@@ -4469,7 +4862,7 @@ export function buildViewModel(terminal: Terminal) {
   };
   const marketTab = state.mTab || "book";
   const marketTabs = [
-    ["book", "Order book"],
+    ["book", "Order Book"],
     ["stats", "Stats"],
     ["info", "Info"],
     ["socials", "Socials"],
@@ -4477,6 +4870,7 @@ export function buildViewModel(terminal: Terminal) {
     const isActive = marketTab === tab[0];
     return {
       label: tab[1],
+      ic: undefined as string | undefined,
       cls: "m-tab" + (isActive ? " is-on" : ""),
       pressed: isActive ? "true" : "false",
       pick: () => {
@@ -4507,7 +4901,7 @@ export function buildViewModel(terminal: Terminal) {
       researchLink,
       {
         label: "Chart on TradingView",
-        sub: "Full charting and indicators",
+        sub: "Full Charting and Indicators",
         href:
           "https://www.tradingview.com/symbols/" +
           (tradingViewSymbols[market2.sym] || market2.sym + "USD") +
@@ -4540,7 +4934,7 @@ export function buildViewModel(terminal: Terminal) {
         { k: "24h Volume", v: market2.vol },
         { k: "Open Interest", v: market2.oi },
         { k: "Venues", v: String(venues.length) },
-        { k: "Quoted in", v: "USD" },
+        { k: "Quoted In", v: "USD" },
       ],
       venues: venues.map((venue: any) => ({ logo: venue.logo, name: venue.name })),
       links: links,
@@ -4574,14 +4968,14 @@ export function buildViewModel(terminal: Terminal) {
       { k: "24h Volume", v: market.vol },
       { k: "Open Interest", v: market.oi },
       { k: "Venues", v: String(venues2.length) },
-      { k: "Quoted in", v: "USD" },
+      { k: "Quoted In", v: "USD" },
     ],
     venues: venues2.map((venue: any) => ({ logo: venue.logo, name: venue.name })),
     links: [
       researchLink2,
       {
         label: "Chart on TradingView",
-        sub: "Full charting and indicators",
+        sub: "Full Charting and Indicators",
         href:
           "https://www.tradingview.com/symbols/" +
           (tradingViewSymbols[market.sym] || market.sym + "USD") +
@@ -4600,7 +4994,7 @@ export function buildViewModel(terminal: Terminal) {
     showToast("This is not connected in the preview yet.");
   }
   const positionsKey = isPropAccount ? "propPositions" : "positions";
-  const ordersKey = "orders";
+  const ordersKey = isSpot ? "spotOrders" : "orders";
   function placeOrder() {
     if (!isSubmitDisabled) {
       const now = new Date();
@@ -4627,6 +5021,65 @@ export function buildViewModel(terminal: Terminal) {
         ":" +
         pad2(now.getUTCMinutes());
       const side = isLong ? "long" : "short";
+      if (isSpot && state.otype !== "limit") {
+        let holdings = (state.holdings || []).slice();
+        const held = holdings.filter((holding: any) => holding.sym === market.sym)[0];
+        let qty = marketFill.qty;
+        const price = marketFill.avg;
+        const fee = (positionNotional * activeVenue.fee) / 100;
+        let realizedPnl = null;
+        if (isLong) {
+          if (held) {
+            holdings = holdings.map((holding: any) =>
+              holding === held
+                ? {
+                    ...holding,
+                    qty: holding.qty + qty,
+                    avg: (holding.avg * holding.qty + price * qty) / (holding.qty + qty),
+                  }
+                : holding,
+            );
+          } else {
+            holdings = holdings.concat([{ sym: market.sym, qty: qty, avg: price }]);
+          }
+        } else {
+          qty = Math.min(qty, held ? held.qty : 0);
+          realizedPnl = held ? (price - held.avg) * qty : 0;
+          holdings = holdings
+            .map((holding: any) =>
+              holding === held ? { ...holding, qty: holding.qty - qty } : holding,
+            )
+            .filter((holding: any) => holding.qty > 1e-9);
+        }
+        spotTradeHistory.unshift({
+          time: placedLabel,
+          sym: market.sym,
+          venue: activeVenue.id,
+          action: isLong ? "Buy" : "Sell",
+          side: side,
+          price: price,
+          qty: qty,
+          fee: fee,
+          pnl: realizedPnl,
+        });
+        self.setState({
+          holdings: holdings,
+          spotCash: (state.spotCash || 0) + (isLong ? -(qty * price) - fee : qty * price - fee),
+          sheet: "closed",
+        });
+        showToast(
+          (isLong ? "Bought " : "Sold ") +
+            formatQty(qty) +
+            " " +
+            market.sym +
+            " at $" +
+            formatPrice(price) +
+            " on " +
+            activeVenue.name +
+            ".",
+        );
+        return;
+      }
       if (state.otype === "limit") {
         const limitPrice = parseFloat(state.limit) || midPrice;
         const limitQty = positionNotional / limitPrice;
@@ -4640,8 +5093,10 @@ export function buildViewModel(terminal: Terminal) {
           qty: limitQty,
           filled: 0,
           placed: placedLabel,
+          tp: orderTriggers.tp,
+          sl: orderTriggers.sl,
         };
-        const orderUpdate: any = {};
+        const orderUpdate: any = { ...clearedOrderTpSl };
         orderUpdate[ordersKey] = [limitOrder].concat(state[ordersKey]);
         orderUpdate.sheet = "closed";
         self.setState(orderUpdate);
@@ -4656,7 +5111,7 @@ export function buildViewModel(terminal: Terminal) {
             formatPrice(limitPrice) +
             " on " +
             activeVenue.name +
-            ".",
+            (orderTriggers.tp != null || orderTriggers.sl != null ? " with TP / SL." : "."),
         );
         return;
       }
@@ -4716,6 +5171,8 @@ export function buildViewModel(terminal: Terminal) {
                   (position.qty + remainingQty),
                 qty: position.qty + remainingQty,
                 lev: effectiveLeverage,
+                tp: orderTriggers.tp != null ? orderTriggers.tp : position.tp,
+                sl: orderTriggers.sl != null ? orderTriggers.sl : position.sl,
               };
             } else {
               return position;
@@ -4731,6 +5188,8 @@ export function buildViewModel(terminal: Terminal) {
               lev: effectiveLeverage,
               qty: remainingQty,
               entry: fillPrice,
+              tp: orderTriggers.tp,
+              sl: orderTriggers.sl,
             },
           ].concat(positions);
         }
@@ -4744,7 +5203,8 @@ export function buildViewModel(terminal: Terminal) {
           formatPrice(fillPrice) +
           " on " +
           activeVenue.name +
-          ".";
+          "." +
+          (orderTriggers.tp != null || orderTriggers.sl != null ? " TP / SL set." : "");
       } else {
         message ||= "Nothing to reduce on " + activeVenue.name + ".";
       }
@@ -4763,7 +5223,7 @@ export function buildViewModel(terminal: Terminal) {
               : oppositePosition.entry - fillPrice) * Math.min(marketFill.qty, oppositePosition.qty)
           : null,
       });
-      const positionUpdate: any = {};
+      const positionUpdate: any = { ...clearedOrderTpSl };
       positionUpdate[positionsKey] = positions;
       positionUpdate.sheet = "closed";
       self.setState(positionUpdate);
@@ -4875,7 +5335,7 @@ export function buildViewModel(terminal: Terminal) {
   );
   function getFearGreedLabel(score: any) {
     if (score < 25) {
-      return ["Extreme fear", "fg-xf"];
+      return ["Extreme Fear", "fg-xf"];
     } else if (score < 45) {
       return ["Fear", "fg-f"];
     } else if (score <= 55) {
@@ -4883,7 +5343,7 @@ export function buildViewModel(terminal: Terminal) {
     } else if (score <= 75) {
       return ["Greed", "fg-g"];
     } else {
-      return ["Extreme greed", "fg-xg"];
+      return ["Extreme Greed", "fg-xg"];
     }
   }
   function clampScore(value: any) {
@@ -5119,9 +5579,9 @@ export function buildViewModel(terminal: Terminal) {
       week: String(clampScore(fearGreedScore - 15 + random() * 30)),
       month: String(clampScore(fearGreedScore - 25 + random() * 50)),
       comps: [
-        ["Social sentiment", (bullishCount / postTemplates.length) * 100 + (random() - 0.5) * 10],
-        ["Price momentum", 50 + market.chg * 9],
-        ["Funding and positioning", 50 + activeVenue.fund * 900],
+        ["Social Sentiment", (bullishCount / postTemplates.length) * 100 + (random() - 0.5) * 10],
+        ["Price Momentum", 50 + market.chg * 9],
+        ["Funding and Positioning", 50 + activeVenue.fund * 900],
         ["Volatility", 30 + random() * 50],
       ].map((comp) => ({ k: comp[0], v: String(clampScore(comp[1])) })),
     },
@@ -5259,7 +5719,7 @@ export function buildViewModel(terminal: Terminal) {
         [
           "OpenFutures routes your orders to third-party venues. Each venue has its own rules, fees and risks, and your orders are subject to them.",
           "Perpetual futures are leveraged products. You can lose more than your margin on a position, and positions can be liquidated without notice when the mark price reaches your liquidation price.",
-          "Prop mode evaluates trades on your own balance. Passing an evaluation can unlock a funded account under separate terms. Nothing in OpenFutures is investment advice.",
+          "Spot assets, including tokenized stocks, ETFs, gold and currency stablecoins, are held through the venue that filled your order and carry that venue and issuer risk. Nothing in OpenFutures is investment advice.",
           "You are responsible for complying with the laws where you live. Access may be restricted in some regions.",
         ],
       ],
@@ -5433,7 +5893,8 @@ export function buildViewModel(terminal: Terminal) {
         showToast(
           (isAssetFav ? "Removed " : "Added ") +
             assetSheetSym +
-            "-PERP " +
+            marketSuffix +
+            " " +
             (isAssetFav ? "from" : "to") +
             " your watchlist.",
         );
@@ -5471,21 +5932,44 @@ export function buildViewModel(terminal: Terminal) {
       });
     },
   };
-  const accountModeSwitch = {
-    proCls: "ms-opt" + (isPropAccount ? "" : " is-on"),
-    propCls: "ms-opt" + (isPropAccount ? " is-on" : ""),
-    proPressed: isPropAccount ? "false" : "true",
-    propPressed: isPropAccount ? "true" : "false",
-    setPro: () => {
-      if (isPropAccount) {
-        self.setState({ account: "live" });
-        showToast("Pro mode on. Same balance, nothing is scored.");
+  function switchTradeMode(mode: "spot" | "perps") {
+    self.setState({
+      mode: mode,
+      hover: null,
+      tpslOn: false,
+      reduceOnly: false,
+      otype: state.otype === "limit" ? "limit" : "market",
+      hmDet: null,
+      ptab:
+        mode === "spot" && (state.ptab === "positions" || state.ptab === "funding")
+          ? "holdings"
+          : mode === "perps" && state.ptab === "holdings"
+            ? "positions"
+            : state.ptab,
+      hmView:
+        state.hmView === "positions" || state.hmView === "holdings"
+          ? mode === "spot"
+            ? "holdings"
+            : "positions"
+          : state.hmView,
+      wview: mode === "spot" && state.wview === "funding" ? "markets" : state.wview,
+    });
+  }
+  const tradeModeSwitch = {
+    spotCls: "ms-opt" + (isSpot ? " is-on" : ""),
+    perpsCls: "ms-opt" + (isSpot ? "" : " is-on"),
+    spotPressed: isSpot ? "true" : "false",
+    perpsPressed: isSpot ? "false" : "true",
+    setSpot: () => {
+      if (!isSpot) {
+        switchTradeMode("spot");
+        showToast("Spot on. You buy and hold the asset, from the same USDC balance.");
       }
     },
-    setProp: () => {
-      if (!isPropAccount) {
-        self.setState({ account: "prop" });
-        showToast("Prop mode on. You are trading your Prop account.");
+    setPerps: () => {
+      if (isSpot) {
+        switchTradeMode("perps");
+        showToast("Perps on. Go long or short with leverage.");
       }
     },
   };
@@ -5509,12 +5993,39 @@ export function buildViewModel(terminal: Terminal) {
       pnlCls: position.pnlCls,
     };
   }
+  const perpRowExtras = { sfx: "-PERP", hasVenue: true };
   const holdings = {
-    pos: positionRows.map(buildPositionRow),
-    here: positionRows
-      .map((position: any, index: any) => ({ p: position, pi: index }))
-      .sort((a: any, b: any) => Number(b.p.sym === market.sym) - Number(a.p.sym === market.sym))
-      .map((entry: any) => buildPositionRow(entry.p, entry.pi)),
+    pos: positionRows.map((position: any, index: any) => ({
+      ...perpRowExtras,
+      ...buildPositionRow(position, index),
+    })),
+    here: isSpot
+      ? holdingRows
+          .slice()
+          .sort((a, b) => Number(b.sym === market.sym) - Number(a.sym === market.sym))
+          .map((holding) => ({
+            details: () => {
+              self.setState({ sym: holding.sym, side: "short", sheet: "open" });
+            },
+            logo: holding.logo,
+            venueLogo: "",
+            hasVenue: false,
+            sym: holding.sym,
+            sfx: "",
+            lev: "",
+            side: holding.qtyN + " " + holding.sym,
+            sideCls: "hold",
+            pnl: (holding.pl >= 0 ? "+$" : "-$") + holding.pnlN.slice(1),
+            pnlCls: holding.pnlCls,
+            roeA: (holding.pl >= 0 ? "▲ " : "▼ ") + Math.abs(holding.pc).toFixed(2) + "%",
+          }))
+      : positionRows
+          .map((position: any, index: any) => ({ p: position, pi: index }))
+          .sort(
+            (a: any, b: any) => Number(b.p.sym === market.sym) - Number(a.p.sym === market.sym),
+          )
+          .map((entry: any) => ({ ...perpRowExtras, ...buildPositionRow(entry.p, entry.pi) })),
+    hereTitle: isSpot ? "Your Holdings" : "Open Positions",
     hasHere: false,
     hereCount: "",
     ord: orderRows.map((order: any, index: any) => ({
@@ -5533,7 +6044,7 @@ export function buildViewModel(terminal: Terminal) {
       filled: order.filledText,
     })),
     hist: tradeHistoryRows.slice(0, 30).map((trade, index) => {
-      const liveTrade = liveTradeHistory[index] || {};
+      const liveTrade: any = (isSpot ? spotTradeHistory : liveTradeHistory)[index] || {};
       const hasPnl = liveTrade.pnl != null;
       return {
         venueLogo: trade.venueLogo,
@@ -5556,7 +6067,7 @@ export function buildViewModel(terminal: Terminal) {
   var aiChats =
     state.aiChats && state.aiChats.length
       ? state.aiChats
-      : [{ id: "c0", title: "New chat", msgs: [] }];
+      : [{ id: "c0", title: "New Chat", msgs: [] }];
   const currentChatId = state.aiCur || aiChats[0].id;
   var currentChat = aiChats.filter((chat: any) => chat.id === currentChatId)[0] || aiChats[0];
   var aiQuestionsLeft = state.aiLeft == null ? 25 : state.aiLeft;
@@ -5564,7 +6075,7 @@ export function buildViewModel(terminal: Terminal) {
   function findMarketInText(text: any) {
     const lowerText = text.toLowerCase();
     let foundMarket: any = null;
-    MARKETS.forEach((market2) => {
+    tradeMarkets.forEach((market2) => {
       const symbolRegex = new RegExp("(^|[^a-z])" + market2.sym.toLowerCase() + "([^a-z]|$)");
       if (
         !foundMarket &&
@@ -5576,7 +6087,7 @@ export function buildViewModel(terminal: Terminal) {
     return foundMarket;
   }
   function buildLiveContext() {
-    const marketsSummary = MARKETS.map(
+    const marketsSummary = tradeMarkets.map(
       (market2) =>
         market2.sym +
         " " +
@@ -5617,7 +6128,7 @@ export function buildViewModel(terminal: Terminal) {
     const venueQuotesSummary = quotePanel.all
       .map((quote: any) => quote.name + " " + quote.fill + " " + quote.delta)
       .join("; ");
-    return `${"Mode: " + (isPropAccount ? "Prop (trades count toward the evaluation)" : "Pro") + ". Viewing " + market.sym + "-PERP. Equity " + formatUsd(equity)}.
+    return `${"Mode: " + (isSpot ? "Spot" : "Perps") + ". Viewing " + market.sym + marketSuffix + ". Equity " + formatUsd(equity)}.
 Markets: ${marketsSummary}
 Positions: ${positionsSummary}
 Venue quotes for ${market.sym} (best first): ${venueQuotesSummary}
@@ -5685,31 +6196,40 @@ Fear and greed for ${market.sym}: ${socialPanel.fg.score} ${socialPanel.fg.label
               : "Nothing is close to liquidation."),
         );
       }
-      if (isPropAccount) {
-        lines.push("Prop mode is on, so losses here also count against today’s loss limit.");
-      }
       return lines.join(`
 `);
     }
     if (/gain|pump|top perform|up the most|winners/.test(lowerQuestion)) {
-      const topGainers = MARKETS.slice()
+      const topGainers = tradeMarkets.slice()
         .sort((a, b) => b.chg - a.chg)
         .slice(0, 5);
       return `Top gainers in the last 24 hours:
 ${topGainers.map(
   (market2) =>
-    "- " + market2.sym + "-PERP " + formatPct2(market2.chg) + " at $" + formatPrice(market2.price),
+    "- " +
+    market2.sym +
+    marketSuffix +
+    " " +
+    formatPct2(market2.chg) +
+    " at $" +
+    formatPrice(market2.price),
 ).join(`
 `)}`;
     }
     if (/los|dump|worst|down the most|red/.test(lowerQuestion)) {
-      const topLosers = MARKETS.slice()
+      const topLosers = tradeMarkets.slice()
         .sort((a, b) => a.chg - b.chg)
         .slice(0, 5);
       return `Biggest losers in the last 24 hours:
 ${topLosers.map(
   (market2) =>
-    "- " + market2.sym + "-PERP " + formatPct2(market2.chg) + " at $" + formatPrice(market2.price),
+    "- " +
+    market2.sym +
+    marketSuffix +
+    " " +
+    formatPct2(market2.chg) +
+    " at $" +
+    formatPrice(market2.price),
 ).join(`
 `)}`;
     }
@@ -5728,7 +6248,7 @@ ${venuesByFunding.map((venueRate: any) => "- " + venueRate.v.name + " " + format
 `)}
 Best carry: long on ${venuesByFunding[0].v.name}, short on ${venuesByFunding[venuesByFunding.length - 1].v.name}, spread ${(marketStats2.fSpread * 24 * 365).toFixed(1)}% a year.`;
       }
-      const widestSpreads = MARKETS.map((market2) => ({ y: market2, st: getMarketStats2(market2) }))
+      const widestSpreads = tradeMarkets.map((market2) => ({ y: market2, st: getMarketStats2(market2) }))
         .sort((a, b) => b.st.fSpread - a.st.fSpread)
         .slice(0, 4);
       return `Widest funding spreads across venues right now (annualized):
@@ -5749,7 +6269,7 @@ ${widestSpreads.map((entry) => {
 Carry trades still carry price and venue risk, and rates change every hour.`;
     }
     if (/venue|fill|cheap|route|where should|best price|execute/.test(lowerQuestion)) {
-      return `${"For " + market.sym}-PERP at your current size, venues ranked by all-in cost:
+      return `${"For " + market.sym + marketSuffix} at your current size, venues ranked by all-in cost:
 ${quotePanel.all.map(
   (venueQuote: any, index: any) =>
     "- " +
@@ -5769,12 +6289,10 @@ ${socialPanel.fg.comps.map((component) => "- " + component.k + ": " + component.
 `)}
 ${socialPanel.bull}% of recent posts are bullish. The Socials tab has the posts and news behind this.`;
     }
-    if (/prop|evaluation|challenge|funded|credit|overdraft|guard/.test(lowerQuestion)) {
+    if (/\bspot\b|\bperps?\b|perpetual|leverage/.test(lowerQuestion)) {
       return (
-        "Prop is a prop-trading protocol. You pick an account size ($10K to $100K) and pay a one-time evaluation fee to the vault. Reach +8% while staying inside a 5% daily loss limit and a 10% max loss, over at least five trading days, and you get a funded account that trades the OpenFutures Vault capital. You keep 80% of profits, paid every 14 days. The vault is permissionless: anyone can deposit USDC and earn from evaluation fees and the 20% profit share. " +
-        (isPropAccount
-          ? "You are in Prop mode now; the Prop page shows your account."
-          : "Switch to Prop in the top bar to start.")
+        "OpenFutures has two modes on one USDC balance. Spot buys the asset itself: crypto, tokenized stocks, ETFs, gold and currency stablecoins, with no leverage and nothing to liquidate. Perps go long or short with leverage on the same markets, settled in USDC with funding every hour. Switch between them in the top bar. " +
+        (isSpot ? "You are in Spot now." : "You are in Perps now.")
       );
     }
     const targetVenuesByFunding = getMarketStats2(targetMarket)
@@ -5784,7 +6302,8 @@ ${socialPanel.bull}% of recent posts are bullish. The Socials tab has the posts 
       targetMarket.name +
         " (" +
         targetMarket.sym +
-        "-PERP) is at $" +
+        marketSuffix +
+        ") is at $" +
         formatPrice(targetMarket.price) +
         ", " +
         formatPct2(targetMarket.chg) +
@@ -5977,16 +6496,16 @@ user: `
   }
   const suggestionPrompts = [
     ["▲", market.sym + " market overview"],
-    ["%", "Best funding carry right now"],
-    ["↑", "Top gainers today"],
-    ["↓", "Biggest losers today"],
+    ["%", "Best Funding Carry Right Now"],
+    ["↑", "Top Gainers Today"],
+    ["↓", "Biggest Losers Today"],
     ["⊕", "Where is the best fill for " + market.sym + "?"],
-    ["!", "Risk check on my positions"],
+    ["!", "Risk Check on My Positions"],
     ["◎", "Fear and greed for " + market.sym],
-    ["?", "Explain funding rates"],
+    ["?", "Explain Funding Rates"],
     ["★", "How is BTC doing?"],
-    ["≡", "Funding for SOL by venue"],
-    ["⚖", "How does Prop mode work?"],
+    ["≡", "Funding for SOL by Venue"],
+    ["⚖", "Spot or Perps, what is the difference?"],
     ["→", "What is moving the market?"],
   ];
   function buildSuggestionTrack(items: any, isReversed: any) {
@@ -6054,7 +6573,7 @@ user: `
     toggleExpand: () => {
       self.setState({ aiExpanded: !state.aiExpanded });
     },
-    title: currentChat.msgs.length ? currentChat.title : "New chat",
+    title: currentChat.msgs.length ? currentChat.title : "New Chat",
     menuOpen: !!state.aiMenu,
     menuOpenStr: state.aiMenu ? "true" : "false",
     toggleMenu: () => {
@@ -6075,8 +6594,8 @@ user: `
           ? []
           : [
               {
-                title: "No chats yet",
-                meta: "Ask something to start",
+                title: "No Chats Yet",
+                meta: "Ask Something to Start",
                 cls: "ai-mi muted",
                 pick: () => {
                   self.setState({ aiMenu: false });
@@ -6091,7 +6610,7 @@ user: `
       }
       const newChatId = "c" + Date.now();
       self.setState({
-        aiChats: [{ id: newChatId, title: "New chat", msgs: [] }].concat(aiChats),
+        aiChats: [{ id: newChatId, title: "New Chat", msgs: [] }].concat(aiChats),
         aiCur: newChatId,
         aiMenu: false,
         aiInput: "",
@@ -6295,7 +6814,7 @@ user: `
         }
       }
     },
-    venues: VENUES.map((venue: any, index) => {
+    venues: tradeVenues.map((venue: any, index) => {
       const quote = quotePanel.all.filter((q: any) => q.name === venue.name)[0];
       return { logo: venue.logo, px: quote ? quote.fill : "" };
     }),
@@ -6307,7 +6826,7 @@ user: `
     toggleRoute: () => {
       setRouting(state.routing === "off" ? "smart" : "off");
     },
-    venuePick: VENUES.map((venue: any) => {
+    venuePick: tradeVenues.map((venue: any) => {
       const isSelected = (state.prefVenue || "hyperliquid") === venue.id;
       return {
         logo: venue.logo,
@@ -6319,15 +6838,15 @@ user: `
         },
       };
     }),
-    proCls: "ob-mode" + (isPropAccount ? "" : " is-on"),
-    proStr: isPropAccount ? "false" : "true",
-    pickPro: () => {
-      self.setState({ account: "live" });
+    spotCls: "ob-mode" + (isSpot ? " is-on" : ""),
+    spotStr: isSpot ? "true" : "false",
+    pickSpot: () => {
+      switchTradeMode("spot");
     },
-    propCls: "ob-mode" + (isPropAccount ? " is-on" : ""),
-    propStr: isPropAccount ? "true" : "false",
-    pickProp: () => {
-      self.setState({ account: "prop" });
+    perpsCls: "ob-mode" + (isSpot ? "" : " is-on"),
+    perpsStr: isSpot ? "false" : "true",
+    pickPerps: () => {
+      switchTradeMode("perps");
     },
     themes: [
       ["dark", "Dark"],
@@ -6363,14 +6882,14 @@ user: `
     }),
     summary: [
       {
-        k: "Order routing",
+        k: "Order Routing",
         v:
           state.routing === "off"
-            ? (VENUES.filter((venue) => venue.id === (state.prefVenue || "hyperliquid"))[0] || {})
+            ? (tradeVenues.filter((venue) => venue.id === (state.prefVenue || "hyperliquid"))[0] || {})
                 .name + " only"
-            : "Smart routing",
+            : "Smart Routing",
       },
-      { k: "App mode", v: isPropAccount ? "Prop" : "Pro" },
+      { k: "App Mode", v: isSpot ? "Spot" : "Perps" },
       { k: "Theme", v: (state.theme || "dark") === "light" ? "Light" : "Dark" },
       {
         k: "Watchlist",
@@ -6408,7 +6927,7 @@ user: `
         termsDate.getUTCDate() +
         ", " +
         termsDate.getUTCFullYear()
-      : "Terms not yet accepted",
+      : "Terms Not Yet Accepted",
     replay: () => {
       self.setState({ stOpen: false, obOpen: true, obStep: 1 });
     },
@@ -6489,10 +7008,10 @@ user: `
       "You're all set" +
       (state.user ? ", " + state.user : ", kai.trades") +
       ". " +
-      (isPropAccount ? "Prop mode" : "Pro mode") +
+      (isSpotMode ? "Spot" : "Perps") +
       ", " +
       (state.routing === "off"
-        ? ((VENUES.filter((venue) => venue.id === state.prefVenue)[0] || {}).name || "one venue") +
+        ? ((tradeVenues.filter((venue) => venue.id === state.prefVenue)[0] || {}).name || "one venue") +
           " only"
         : "smart routing on") +
       ".";
@@ -6505,9 +7024,9 @@ user: `
     }
   }
   const indicators = [
-    { id: "ma20", name: "MA 20", desc: "Simple moving average", color: "#e5b75a", g: "o" },
-    { id: "ma50", name: "MA 50", desc: "Simple moving average", color: "#b49cff", g: "o" },
-    { id: "ema200", name: "EMA 200", desc: "Exponential moving average", color: "#4fd1b8", g: "o" },
+    { id: "ma20", name: "MA 20", desc: "Simple Moving Average", color: "#e5b75a", g: "o" },
+    { id: "ma50", name: "MA 50", desc: "Simple Moving Average", color: "#b49cff", g: "o" },
+    { id: "ema200", name: "EMA 200", desc: "Exponential Moving Average", color: "#4fd1b8", g: "o" },
     {
       id: "bb",
       name: "Bollinger Bands",
@@ -6515,12 +7034,12 @@ user: `
       color: "#8b8b88",
       g: "o",
     },
-    { id: "vwap", name: "VWAP", desc: "Volume weighted average price", color: "#f0a35a", g: "o" },
-    { id: "vol", name: "Volume", desc: "Bars under the price", color: "#3b6ff6", g: "o" },
+    { id: "vwap", name: "VWAP", desc: "Volume Weighted Average Price", color: "#f0a35a", g: "o" },
+    { id: "vol", name: "Volume", desc: "Bars Under the Price", color: "#3b6ff6", g: "o" },
     {
       id: "rsi",
       name: "RSI 14",
-      desc: "Relative strength, 70 and 30 lines",
+      desc: "Relative Strength, 70 and 30 Lines",
       color: "#b49cff",
       g: "p",
     },
@@ -6532,10 +7051,10 @@ user: `
   const symbolDrawings = drawingsBySymbol[market.sym] || [];
   const toolOptions = [
     ["cursor", "Pointer"],
-    ["trend", "Trend line"],
+    ["trend", "Trend Line"],
     ["ray", "Ray"],
-    ["hline", "Horizontal line"],
-    ["fib", "Fibonacci retracement"],
+    ["hline", "Horizontal Line"],
+    ["fib", "Fibonacci Retracement"],
     ["rect", "Rectangle"],
     ["measure", "Measure"],
   ];
@@ -6559,8 +7078,8 @@ user: `
     indCls: "ta-ind" + (state.taMenu ? " is-open" : ""),
     count: String(indicators.filter((indicator) => activeIndicators[indicator.id]).length),
     groups: [
-      ["o", "On the price"],
-      ["p", "Below the price"],
+      ["o", "On the Price"],
+      ["p", "Below the Price"],
     ].map((group) => ({
       title: group[1],
       items: indicators
@@ -6607,10 +7126,10 @@ user: `
           ? symbolDrawings.length + " drawing" + (symbolDrawings.length > 1 ? "s" : "")
           : ""
         : state.taPend
-          ? "Click the second point"
+          ? "Click the Second Point"
           : multiPointTools[activeTool]
-            ? "Click the first point"
-            : "Click a price level",
+            ? "Click the First Point"
+            : "Click a Price Level",
     hasHint: activeTool !== "cursor",
     legend: (self._taLegend || []).filter((entry: any) => activeIndicators[entry.id]),
   };
@@ -6645,9 +7164,9 @@ user: `
   const priceScale = state.chScale || "normal";
   const isAutoScale = state.chAuto !== false;
   const scaleOptions = [
-    ["pct", "%", "Percentage scale"],
-    ["log", "log", "Logarithmic scale"],
-    ["auto", "auto", "Fit the price scale automatically"],
+    ["pct", "%", "Percentage Scale"],
+    ["log", "log", "Logarithmic Scale"],
+    ["auto", "auto", "Fit the Price Scale Automatically"],
   ].map((option) => {
     const isActive = option[0] === "auto" ? isAutoScale : priceScale === option[0];
     return {
@@ -7146,7 +7665,7 @@ user: `
               ? "Total Liquidations"
               : "Total Open Interest",
     headline: isFunding || isShare ? "" : formatValue(latestTotal),
-    metricLbl: activeTab === "funding" ? "Group by" : "Metric",
+    metricLbl: activeTab === "funding" ? "Group By" : "Metric",
     metrics: metricOptions.map((option) => {
       const isOn = metric2 === option[0];
       return {
@@ -7464,7 +7983,7 @@ user: `
             "Open-interest-weighted average funding rate, annualized. Positive means longs pay shorts.",
             (weightedFundingApr2 >= 0 ? "+" : "") + weightedFundingApr2.toFixed(2) + "%",
             null,
-            "Weighted by open interest",
+            "Weighted by Open Interest",
           ),
           buildKpi(
             "Markets Live",
@@ -7539,7 +8058,7 @@ user: `
               "Estimated yearly funding collected on $10,000 by going long on the cheapest venue and short on the priciest.",
               "$" + Math.round(spreadRows[0].apr * 100).toLocaleString("en-US"),
               null,
-              "Before fees and price risk",
+              "Before Fees and Price Risk",
             ),
             buildKpi(
               "Venues Quoting",
@@ -8357,7 +8876,7 @@ user: `
   function assetClassOptions(currentValue: any, stateKey: any) {
     return [
       {
-        label: "All asset classes",
+        label: "All Asset Classes",
         on: !currentValue,
         pick: () => {
           const clearPatch: any = {};
@@ -8380,7 +8899,7 @@ user: `
   marketWatch.dd = {
     seg: buildDropdown(
       "seg",
-      "Group by",
+      "Group By",
       chart2.segs.map((option) => ({
         label: option.label,
         on: isOptionOn(option),
@@ -8523,6 +9042,14 @@ user: `
     showToast,
     you: fundedYou,
   });
+  const pointsViewModel = buildPointsViewModel({
+    terminal: self,
+    state,
+    isMobile,
+    showToast,
+    goTrade: makeNavigate(isMobile ? "home" : "detail"),
+    avatar: state.avatar || faceAvatar("kai.trades"),
+  });
   const propViewModel = {
     none: propAccount.status === "none",
     hasAcct: propAccount.status === "eval" || propAccount.status === "funded",
@@ -8543,8 +9070,8 @@ user: `
     }),
     rules: [
       ["Profit target", propRules.target * 100 + "%"],
-      ["Daily loss limit", propRules.daily * 100 + "%"],
-      ["Max loss", propRules.max * 100 + "%"],
+      ["Daily Loss Limit", propRules.daily * 100 + "%"],
+      ["Max Loss", propRules.max * 100 + "%"],
       ["Minimum trading days", String(propRules.days)],
       ["Profit split", propRules.split * 100 + "% to you"],
       ["Payouts", "Every " + propRules.payoutDays + " days"],
@@ -8610,7 +9137,7 @@ user: `
         bar: maxLossLeft / (propAccount.size * propRules.max) < 0.35 ? "down" : "flat",
       },
       {
-        k: "Trading days",
+        k: "Trading Days",
         v: hasMinTradingDays
           ? String(propAccount.days || 0)
           : (propAccount.days || 0) + " of " + propRules.days,
@@ -8687,7 +9214,7 @@ user: `
     },
     stripText:
       propAccount.status === "none"
-        ? "Start an evaluation to trade vault capital"
+        ? "Start an Evaluation to Trade Vault Capital"
         : (propAccount.status === "funded" ? "Funded " : "Evaluation ") +
           "$" +
           formatCompact(propAccount.size).replace(".00", "") +
@@ -8696,13 +9223,36 @@ user: `
           " · max loss left " +
           formatUsd(maxLossLeft),
   };
+  const homeUpnl = isSpot
+    ? holdingRows.reduce((sum, holding) => sum + holding.pl, 0)
+    : totalUpnl;
   const homeViewModel = {
     balLabel: "Equity",
     eqWhole: balanceParts[0],
     eqCents: balanceParts[1],
-    upnl: formatSignedUsd(totalUpnl),
-    upnlCls: totalUpnl >= 0 ? "" : "down",
+    upnl: formatSignedUsd(homeUpnl),
+    upnlCls: homeUpnl >= 0 ? "" : "down",
     posCount: String(positionRows.length),
+    subTail: isSpot
+      ? "unrealized, " + holdingRows.length + (holdingRows.length === 1 ? " holding" : " holdings")
+      : "unrealized, " + positionRows.length + " open positions",
+    vHoldings: state.mtPos !== "ord" && isSpot,
+    noHold: holdingRows.length === 0,
+    hold: holdingRows
+      .filter(
+        (holding) =>
+          !heatmapQuery ||
+          (holding.sym + " " + holding.name).toLowerCase().indexOf(heatmapQuery) > -1,
+      )
+      .map((holding) => ({
+        sym: holding.sym,
+        logo: holding.logo,
+        amount: holding.qtyN + " " + holding.sym,
+        value: "$" + holding.valN,
+        pnlA: (holding.pl >= 0 ? "▲ " : "▼ ") + Math.abs(holding.pc).toFixed(2) + "%",
+        pnlCls: holding.pnlCls,
+        open: holding.open,
+      })),
     posLogos: positionRows
       .slice(0, 4)
       .map((position: any) => ({ logo: position.logo, sym: position.sym })),
@@ -8750,10 +9300,10 @@ user: `
         } as Record<string, string>
       )[heatmapSortKey] + (heatmapSortDir === "desc" ? ", descending" : ", ascending"),
     sortGroups: [
-      ["vol", "24h volume", "Highest first", "Lowest first"],
-      ["chg", "24h Change", "Biggest gainers", "Biggest losers"],
-      ["price", "Price", "Highest first", "Lowest first"],
-      ["oi", "Open interest", "Highest first", "Lowest first"],
+      ["vol", "24h volume", "Highest First", "Lowest First"],
+      ["chg", "24h Change", "Biggest Gainers", "Biggest Losers"],
+      ["price", "Price", "Highest First", "Lowest First"],
+      ["oi", "Open Interest", "Highest First", "Lowest First"],
       ["name", "Name", "Z to A", "A to Z"],
     ].map((group) => ({
       title: group[1],
@@ -8774,33 +9324,11 @@ user: `
         };
       }),
     })),
-    views: [
-      ["markets", "Markets", MARKETS.length, "M4 17l5-5 4 4 7-7M14 9h6v6"],
-      ["positions", "Positions", positionRows.length, "m12 3 9 5-9 5-9-5 9-5zM3 13l9 5 9-5"],
-      ["orders", "Orders", orderRows.length, "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4l3 2"],
-    ].map((view) => {
-      const isActive = (state.hmView || "markets") === view[0];
-      return {
-        icon: view[3],
-        label: view[1],
-        count: String(view[2]),
-        cls: "hb-pill" + (isActive ? " is-on" : ""),
-        pressed: isActive ? "true" : "false",
-        pick: () => {
-          self.setState({ hmView: view[0], hmSortOpen: false, hmQ: "" });
-        },
-      };
-    }),
-    vMarkets: (state.hmView || "markets") === "markets",
-    vPositions: state.hmView === "positions",
-    vOrders: state.hmView === "orders",
+    vMarkets: true,
+    vPositions: state.mtPos !== "ord" && !isSpot,
+    vOrders: state.mtPos === "ord",
     det: detailView,
-    searchPh:
-      (state.hmView || "markets") === "positions"
-        ? "Search positions by market, venue or side"
-        : state.hmView === "orders"
-          ? "Search orders by market, venue or type"
-          : "Search markets",
+    searchPh: "Search Markets",
     pos: positionRows
       .map((position: any, positionIndex: any) => ({ p: position, pi: positionIndex }))
       .filter((entry: any) => {
@@ -8851,7 +9379,7 @@ user: `
     posEmpty:
       positionRows.length && heatmapQuery
         ? 'No positions match "' + (state.hmQ || "") + '"'
-        : "No open positions",
+        : "No Open Positions",
     posEmptySub:
       positionRows.length && heatmapQuery
         ? "Try a ticker, a venue like Binance, or Long / Short."
@@ -8901,7 +9429,7 @@ user: `
     ordEmpty:
       orderRows.length && heatmapQuery
         ? 'No orders match "' + (state.hmQ || "") + '"'
-        : "No open orders",
+        : "No Open Orders",
     ordEmptySub:
       orderRows.length && heatmapQuery
         ? "Try a ticker, a venue, or Limit."
@@ -8910,7 +9438,7 @@ user: `
       const isActive = heatmapFilter === filter[0];
       return {
         label: filter[1],
-        count: String(MARKETS.filter(filter[2]).length),
+        count: String(tradeMarkets.filter(filter[2]).length),
         cls: isActive ? "pill is-active" : "pill",
         pressed: isActive ? "true" : "false",
         pick: () => {
@@ -8922,11 +9450,8 @@ user: `
       const priceChange = (market2.price * market2.chg) / (100 + market2.chg);
       const priceText = formatPrice(market2.price);
       const dotIndex = priceText.indexOf(".");
-      const bestVenue2: any =
-        (getMarketStats(market2).avs || []).slice().sort((a, b) => b.mul - a.mul)[0] || VENUES[0];
-      const sortedVenues = (getMarketStats(market2).avs || [])
-        .slice()
-        .sort((a, b) => b.mul - a.mul);
+      const sortedVenues = listedVenues(market2).sort((a, b) => b.mul - a.mul);
+      const bestVenue2: any = sortedVenues[0] || tradeVenues[0];
       return {
         venues: sortedVenues
           .slice(0, 3)
@@ -8938,7 +9463,7 @@ user: `
         pWhole: dotIndex > -1 ? priceText.slice(0, dotIndex) : priceText,
         pCents: dotIndex > -1 ? priceText.slice(dotIndex) : "",
         sym: market2.sym,
-        lev: market2.max + "x",
+        lev: isSpot ? "" : market2.max + "x",
         name: market2.name,
         logo: LOGOS[market2.sym.toLowerCase()],
         vol: "$" + market2.vol.replace("$", ""),
@@ -8961,7 +9486,7 @@ user: `
     }),
     empty: heatmapMarkets.length === 0,
     emptyText:
-      heatmapFilter === "watch" && !heatmapQuery ? "Your watchlist is empty" : "No markets match",
+      heatmapFilter === "watch" && !heatmapQuery ? "Your Watchlist Is Empty" : "No Markets Match",
     emptySub:
       heatmapFilter === "watch" && !heatmapQuery
         ? "Tap the star on any market to add it here."
@@ -8972,13 +9497,52 @@ user: `
       self.setState({ hmAll: true });
     },
   };
+  function listedVenues(listedMarket: any): any[] {
+    return tradeVenues.filter(
+      (venue) => !listedMarket.venues || listedMarket.venues.indexOf(venue.id) > -1,
+    );
+  }
+  const phoneViewModel = buildPhoneViewModel({
+    terminal: self,
+    state,
+    isSpot,
+    isMobile,
+    markets: tradeMarkets,
+    positionCount: positionRows.length,
+    orderCount: orderRows.length,
+    historyCount: holdings.hist.length,
+    venuesFor: listedVenues,
+    flashClass: getFlashClass,
+    selectMarket: makeSelectMarket,
+    navigate: makeNavigate,
+    showToast,
+    setSpot: tradeModeSwitch.setSpot,
+    setPerps: tradeModeSwitch.setPerps,
+  });
   const marketsPaged = paginate("markets", watchRows);
   const venuesPaged = paginate("venues", filteredExchanges);
   const fundingPaged = paginate("funding", fundingMatrix);
   return {
+    sfx: marketSuffix,
     appCls:
       "app" + (state.dragging === "dock" ? " is-dragging-v" : state.dragging ? " is-dragging" : ""),
     screen: state.screen,
+    predict: {
+      market: (state.predictMarket as string | null) || null,
+      open: (marketId: string | null) => {
+        self.setState({ screen: "predict", predictMarket: marketId, profile: false });
+      },
+      searchOpen: !!state.pmSearch,
+      openSearch: () => {
+        self.setState({ pmSearch: true });
+      },
+      closeSearch: () => {
+        if (self.state.pmSearch) {
+          self.setState({ pmSearch: false });
+        }
+      },
+      hostSearch: { markets: marketResults, positions: positionResults } as HostSearchData,
+    },
     sheet: state.sheet,
     drawer: state.drawer,
     drawerOpen: state.drawer === "open" ? "true" : "false",
@@ -8995,7 +9559,7 @@ user: `
     onQuery: (e: any) => {
       self.setState({ query: e.target.value });
     },
-    moodTitle: avgMarketChange >= 0 ? "Market is up" : "Market is down",
+    moodTitle: avgMarketChange >= 0 ? "Market Is Up" : "Market Is Down",
     moodText: formatChange(avgMarketChange),
     moodDir: avgMarketChange >= 0 ? "up" : "down",
     m: { ...market, logo: LOGOS[market.sym.toLowerCase()] },
@@ -9016,10 +9580,11 @@ user: `
     vpPriceLabel: isBuy ? "Ask" : "Bid",
     vpTitle:
       market.sym +
-      "-PERP, " +
+      marketSuffix +
+      ", " +
       formatUsd(quoteNotional).replace(".00", "") +
       " " +
-      (isBuy ? "long" : "short") +
+      (isBuy ? (isSpot ? "buy" : "long") : isSpot ? "sell" : "short") +
       (orderNotional > 0 ? "" : " (example size)") +
       ", sorted by cost",
     vpContext:
@@ -9037,7 +9602,8 @@ user: `
       showToast(
         (isFavorite ? "Removed " : "Added ") +
           market.sym +
-          "-PERP " +
+          marketSuffix +
+          " " +
           (isFavorite ? "from" : "to") +
           " your watchlist.",
       );
@@ -9146,7 +9712,7 @@ user: `
     hstats: marketStats,
     recentTrades: recentTrades,
     btabs: [
-      ["book", "Order book"],
+      ["book", "Order Book"],
       ["trades", "Trades"],
     ].map((tab) => {
       const isActive = (state.btab || "book") === tab[0];
@@ -9194,17 +9760,113 @@ user: `
         },
       };
     }),
-    posLine: currentPositionRow
-      ? currentPositionRow.sizeText + " " + currentPositionRow.sideLabel.toLowerCase()
-      : "0 " + market.sym,
+    mm: {
+      other: state.marginMode === "isolated" ? "Cross" : "Isolated",
+      crossCls: "ms-opt" + (state.marginMode === "isolated" ? "" : " is-on"),
+      isoCls: "ms-opt" + (state.marginMode === "isolated" ? " is-on" : ""),
+      crossOn: state.marginMode === "isolated" ? "false" : "true",
+      isoOn: state.marginMode === "isolated" ? "true" : "false",
+      setCross: () => {
+        self.setState({ marginMode: "cross" });
+      },
+      setIso: () => {
+        self.setState({ marginMode: "isolated" });
+      },
+    },
+    posLine: isSpot
+      ? formatQty(heldQty) + " " + market.sym
+      : currentPositionRow
+        ? currentPositionRow.sizeText + " " + currentPositionRow.sideLabel.toLowerCase()
+        : "0 " + market.sym,
+    posLbl: isSpot ? "Holding" : "Position",
+    recvText:
+      isSpot && hasFullFill
+        ? isLong
+          ? formatQty(marketFill.qty) + " " + market.sym
+          : formatUsd(positionNotional - marketFill.fees)
+        : "-",
+    dirL: isSpot ? { buy: "Buy", sell: "Sell" } : { buy: "Buy / Long", sell: "Sell / Short" },
+    mbar: isSpot
+      ? { l: "Buy " + market.sym, s: "Sell " + market.sym }
+      : { l: "Long " + market.sym, s: "Short " + market.sym },
+    isSpot: isSpot,
+    isPerps: isPerps,
+    holdings: holdingRows,
+    hasHold: holdingRows.length > 0,
+    noHold: holdingRows.length === 0,
+    tabHold: state.ptab === "holdings",
     sizePct: fillPct,
     onPct: (e: any) => {
       const pct = parseInt(e.target.value, 10) || 0;
-      self.setState({ size: ((freeBalance * pct) / 100).toFixed(2) });
+      self.setState({ size: ((maxOrderSize * pct) / 100).toFixed(2) });
     },
     reduceOnly: !!state.reduceOnly,
     toggleReduce: () => {
       self.setState({ reduceOnly: !state.reduceOnly });
+    },
+    ordTp: {
+      on: orderTpSlOn,
+      disabled: !!state.reduceOnly,
+      toggle: () => {
+        self.setState({ tpslOn: !state.tpslOn, tsDD: null });
+      },
+      hasErr: !!orderTpSlError,
+      err: orderTpSlError,
+      rows: (
+        [
+          ["tp", "TP Price", "Gain", orderTp],
+          ["sl", "SL Price", "Loss", orderSl],
+        ] as [string, string, string, typeof orderTp][]
+      ).map(([kind, priceLabel, amountLabel, trigger]) => {
+        const isUnitOpen = state.tsDD === kind;
+        return {
+          pxId: kind + "-price",
+          amtId: kind + "-amount",
+          pxPh: priceLabel,
+          amtPh: amountLabel,
+          px: trigger.px,
+          amt: trigger.amt,
+          onPx: (e: any) => {
+            self.setState({
+              [kind + "Px"]: e.target.value.replace(/[^0-9.]/g, ""),
+              [kind + "Src"]: "price",
+            });
+          },
+          onAmt: (e: any) => {
+            self.setState({
+              [kind + "Amt"]: e.target.value.replace(/[^0-9.]/g, ""),
+              [kind + "Src"]: "amount",
+            });
+          },
+          unitLabel: trigger.unit === "pct" ? "%" : "USDC",
+          unitAria: amountLabel + " unit",
+          unitCls: "tpf-unit" + (isUnitOpen ? " is-open" : ""),
+          open: isUnitOpen,
+          openStr: isUnitOpen ? "true" : "false",
+          toggle: () => {
+            self.setState({ tsDD: isUnitOpen ? null : kind });
+          },
+          opts: [
+            ["pct", "%"],
+            ["usd", "USDC"],
+          ].map((option) => {
+            const isSelected = trigger.unit === option[0];
+            return {
+              label: option[1],
+              cls: "dd-opt" + (isSelected ? " is-on" : ""),
+              sel: isSelected ? "true" : "false",
+              pick: () => {
+                self.setState({
+                  tsDD: null,
+                  [kind + "Unit"]: option[0],
+                  [kind + "Src"]: "price",
+                  [kind + "Px"]: trigger.px,
+                });
+              },
+            };
+          }),
+        };
+      }),
     },
     marginReq: marginAmount > 0 ? formatUsd(marginAmount) : "-",
     slipText: hasFullFill ? "Est. " + slippageBps2.toFixed(1) + " bps" : "-",
@@ -9222,7 +9884,7 @@ user: `
     toggleDock: () => {
       self.setState({ dockOpen: !state.dockOpen });
     },
-    dockToggleLabel: state.dockOpen ? "Collapse activity" : "Expand activity",
+    dockToggleLabel: state.dockOpen ? "Collapse Activity" : "Expand Activity",
     dockChevron: state.dockOpen ? "m6 9 6 6 6-6" : "m6 15 6-6 6 6",
     tb: {
       liquidity: state.screen === "liquidity" ? "is-active" : "",
@@ -9232,24 +9894,45 @@ user: `
       profile: state.screen === "profile" ? "is-active" : "",
     },
     navItems: [
-      ["detail", "Trade"],
-      ["prop", "Prop"],
-      ["watch", "Market Watch"],
-      ["liquidity", "Liquidity"],
-    ]
-      .filter((item) => item[0] !== "prop" || isPropAccount)
-      .map((item) => {
-        const isActive =
-          state.screen === item[0] || (item[0] === "detail" && state.screen === "profile");
-        return {
-          label: item[1],
-          cls: isActive ? "is-active" : "",
-          current: isActive ? "page" : "false",
-          go: makeNavigate(item[0]),
-        };
-      }),
+      ["spot", "Spot"],
+      ["perps", "Perps"],
+      ["predict", "Predictions"],
+    ].map((item) => {
+      const isPredictions = item[0] === "predict";
+      const isTradeScreen =
+        state.screen === "detail" || state.screen === "profile" || state.screen === "home";
+      const isActive = isPredictions
+        ? state.screen === "predict"
+        : isTradeScreen && (isSpot ? "spot" : "perps") === item[0];
+      return {
+        label: item[1],
+        cls: isActive ? "is-active" : "",
+        current: isActive ? "page" : "false",
+        go: isPredictions
+          ? makeNavigate("predict")
+          : () => {
+              if (item[0] === "spot") {
+                tradeModeSwitch.setSpot();
+              } else {
+                tradeModeSwitch.setPerps();
+              }
+              makeNavigate(isMobile ? "home" : "detail")();
+            },
+      };
+    }),
     goWatch: makeNavigate("watch"),
     goLiquidity: makeNavigate("liquidity"),
+    goPoints: makeNavigate("points"),
+    goDev: makeNavigate("developers"),
+    devAvail: !isMobile,
+    pageTitle:
+      state.screen === "watch"
+        ? "Market Watch"
+        : state.screen === "points"
+          ? "Points"
+          : state.screen === "liquidity"
+            ? "Liquidity"
+            : "",
     goTrade: makeNavigate(isMobile ? "home" : "detail"),
     goHome: makeNavigate("home"),
     goProp: makeNavigate("prop"),
@@ -9311,6 +9994,11 @@ user: `
     noEx: filteredExchanges.length === 0,
     prop2: propViewModel,
     liq: liquidityViewModel,
+    dev:
+      state.screen === "developers"
+        ? buildDevelopersViewModel({ terminal: self, state, isMobile, showToast })
+        : null,
+    pts: pointsViewModel,
     wrowsP: marketsPaged.rows,
     wrowsPager: marketsPaged.pager,
     exListP: venuesPaged.rows,
@@ -9332,7 +10020,7 @@ user: `
     chScales: scaleOptions,
     chClock: clockText,
     tfLabel: (TIMEFRAMES.filter((timeframe3) => timeframe3.id === state.tf)[0] || {}).label || "",
-    typeLabel: state.chart === "candle" ? "Switch to line chart" : "Switch to candles",
+    typeLabel: state.chart === "candle" ? "Switch to Line Chart" : "Switch to Candles",
     toggleType: () => {
       self.setState({ chart: state.chart === "candle" ? "line" : "candle" });
     },
@@ -9351,14 +10039,15 @@ user: `
       }
     },
     exitFs: exitChartFullscreen,
-    fsLabel: state.chartFs ? "Exit full screen" : "Full screen chart",
+    fsLabel: state.chartFs ? "Exit Full Screen" : "Full Screen Chart",
     ob: onboarding,
     st: settings,
     ohlcCls: "ohlc num" + (self.props.tvWidget ? " is-hidden" : ""),
     ai: assistantPanel,
     aiLaunchState: !state.aiOpen && !state.aiHidden ? "shown" : "hidden",
     mlist: holdings,
-    mode: accountModeSwitch,
+    mt: phoneViewModel,
+    mode: tradeModeSwitch,
     isPropMode: isPropAccount,
     tabbarCls: "tabbar",
     asd: assetSheetView,
@@ -9387,12 +10076,12 @@ user: `
     info: marketInfo,
     shareAsset: makeShareAssetHandler(market.sym),
     accentKey: "mono",
-    pfp: state.avatar || LOGOS.pfp,
+    pfp: state.avatar || faceAvatar("kai.trades"),
     levFill: String(Math.round(((state.lev - 1) / Math.max(1, market.max - 1)) * 100)),
     sh: shareCard,
     fund: fundModal,
     theme: state.theme || "dark",
-    themeLabel: state.theme === "light" ? "Switch to dark mode" : "Switch to light mode",
+    themeLabel: state.theme === "light" ? "Switch to Dark Mode" : "Switch to Light Mode",
     toggleTheme: () => {
       const nextTheme = state.theme === "light" ? "dark" : "light";
       try {

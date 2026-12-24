@@ -14,7 +14,7 @@ export function ProfilePanel({ vm }: { vm: TerminalViewModel }) {
         <button
           type="button"
           className="btn btn-icon sm profile-close"
-          aria-label="Close profile"
+          aria-label="Close Profile"
           onClick={vm.closeAll}
         >
           <svg
@@ -33,7 +33,10 @@ export function ProfilePanel({ vm }: { vm: TerminalViewModel }) {
       <div className="eq-card">
         <span>{vm.acctTitle}</span>
         <b className="num">{vm.acct?.equity}</b>
-        <p className={`num ${vm.acct?.upnlCls ?? ""}`}>{vm.acct?.upnl} unrealized</p>
+        <p className={`num ${vm.acct?.upnlCls ?? ""}`}>
+          {vm.acct?.upnl}
+          {" unrealized"}
+        </p>
         <dl className="eq-grid num">
           <div>
             <dt>Margin Used</dt>
@@ -60,31 +63,32 @@ export function ProfilePanel({ vm }: { vm: TerminalViewModel }) {
             </div>
           </>
         ) : null}
-        {vm.isProp ? (
-          <>
-            <div className="eq-actions">
-              <button type="button" className="btn btn-primary" onClick={vm.goProp}>
-                Prop account
-              </button>
-              <button type="button" className="btn" onClick={vm.goTradeProp}>
-                Trade
-              </button>
-            </div>
-          </>
-        ) : null}
       </div>
       <div className="profile-activity">
-        <div className="segmented" role="tablist" aria-label="Your activity">
-          {(vm.segTabs || []).map((segTab: any, i: any) => (
+        <div className="ttg segmented" role="tablist" aria-label="Your Activity">
+          {(vm.segTabs || []).map((item: any, i: any) => (
             <Fragment key={i}>
               <button
                 type="button"
                 role="tab"
-                className={segTab?.cls}
-                aria-selected={segTab?.pressed}
-                onClick={segTab?.pick}
+                className={item?.cls}
+                aria-selected={item?.pressed}
+                onClick={item?.pick}
               >
-                {segTab?.shortLabel}
+                <span className="ms-ic" aria-hidden="true">
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    style={{ fill: "none", stroke: "currentColor" }}
+                  >
+                    <path d={item?.ic} />
+                  </svg>
+                </span>
+                <span>{item?.shortLabel}</span>
               </button>
             </Fragment>
           ))}
@@ -102,11 +106,18 @@ export function ProfilePanel({ vm }: { vm: TerminalViewModel }) {
                   >
                     <span className="av">
                       <img className="logo" src={item?.logo} alt="" />
-                      <img className="av-badge" src={item?.venueLogo} data-venue="1" alt="" />
+                      {item != null && item.hasVenue ? (
+                        <>
+                          <img className="av-badge" src={item?.venueLogo} data-venue="1" alt="" />
+                        </>
+                      ) : null}
                     </span>
                     <span className="hm-id">
                       <b className="hm-t2">
-                        <span className="hm-tk">{item?.sym}-PERP</span>
+                        <span className="hm-tk">
+                          {item?.sym}
+                          {item?.sfx}
+                        </span>
                         <span className="lev">{item?.lev}</span>
                       </b>
                       <small>
@@ -124,7 +135,7 @@ export function ProfilePanel({ vm }: { vm: TerminalViewModel }) {
             {vm.noPositions ? (
               <>
                 <div className="dock-empty">
-                  <b>No open positions</b>
+                  <b>No Open Positions</b>
                   <span>Pick a market and place an order to open one.</span>
                 </div>
               </>
@@ -134,30 +145,36 @@ export function ProfilePanel({ vm }: { vm: TerminalViewModel }) {
         {vm.tabOrd ? (
           <>
             <div className="hm-list m-list-plain pc-list">
-              {(vm.mlist?.ord || []).map((ordItem: any, i: any) => (
+              {(vm.mlist?.ord || []).map((item: any, i: any) => (
                 <Fragment key={i}>
                   <button
                     type="button"
                     className="hm-row"
                     aria-haspopup="dialog"
-                    onClick={ordItem?.details}
+                    onClick={item?.details}
                   >
                     <span className="av">
-                      <img className="logo" src={ordItem?.logo} alt="" />
-                      <img className="av-badge" src={ordItem?.venueLogo} data-venue="1" alt="" />
+                      <img className="logo" src={item?.logo} alt="" />
+                      <img className="av-badge" src={item?.venueLogo} data-venue="1" alt="" />
                     </span>
                     <span className="hm-id">
                       <b className="hm-t2">
-                        <span className="hm-tk">{ordItem?.sym}-PERP</span>
+                        <span className="hm-tk">
+                          {item?.sym}
+                          {vm.sfx}
+                        </span>
                       </b>
                       <small>
-                        <span className={`dir ${ordItem?.sideCls ?? ""}`}>{ordItem?.side}</span>
+                        <span className={`dir ${item?.sideCls ?? ""}`}>{item?.side}</span>
                         <span className="hm-vn2">Limit</span>
                       </small>
                     </span>
                     <span className="hm-px num">
-                      <b>{ordItem?.price}</b>
-                      <small className="muted">{ordItem?.filled} filled</small>
+                      <b>{item?.price}</b>
+                      <small className="muted">
+                        {item?.filled}
+                        {" filled"}
+                      </small>
                     </span>
                   </button>
                 </Fragment>
@@ -166,7 +183,7 @@ export function ProfilePanel({ vm }: { vm: TerminalViewModel }) {
             {vm.noOrders ? (
               <>
                 <div className="dock-empty">
-                  <b>No open orders</b>
+                  <b>No Open Orders</b>
                   <span>Limit orders waiting to fill show up here.</span>
                 </div>
               </>
@@ -176,30 +193,33 @@ export function ProfilePanel({ vm }: { vm: TerminalViewModel }) {
         {vm.tabHist ? (
           <>
             <div className="hm-list m-list-plain pc-list">
-              {(vm.mlist?.hist || []).map((histItem: any, i: any) => (
+              {(vm.mlist?.hist || []).map((item: any, i: any) => (
                 <Fragment key={i}>
                   <button
                     type="button"
                     className="hm-row"
                     aria-haspopup="dialog"
-                    onClick={histItem?.details}
+                    onClick={item?.details}
                   >
                     <span className="av">
-                      <img className="logo" src={histItem?.logo} alt="" />
-                      <img className="av-badge" src={histItem?.venueLogo} data-venue="1" alt="" />
+                      <img className="logo" src={item?.logo} alt="" />
+                      <img className="av-badge" src={item?.venueLogo} data-venue="1" alt="" />
                     </span>
                     <span className="hm-id">
                       <b className="hm-t2">
-                        <span className="hm-tk">{histItem?.sym}-PERP</span>
+                        <span className="hm-tk">
+                          {item?.sym}
+                          {vm.sfx}
+                        </span>
                       </b>
                       <small>
-                        <span className={`dir ${histItem?.sideCls ?? ""}`}>{histItem?.action}</span>
-                        <span className="hm-vn2">{histItem?.time}</span>
+                        <span className={`dir ${item?.sideCls ?? ""}`}>{item?.action}</span>
+                        <span className="hm-vn2">{item?.time}</span>
                       </small>
                     </span>
                     <span className="hm-px num">
-                      <b className={histItem?.pnlCls}>{histItem?.big}</b>
-                      <small className="muted">{histItem?.sub}</small>
+                      <b className={item?.pnlCls}>{item?.big}</b>
+                      <small className="muted">{item?.sub}</small>
                     </span>
                   </button>
                 </Fragment>
@@ -208,7 +228,7 @@ export function ProfilePanel({ vm }: { vm: TerminalViewModel }) {
           </>
         ) : null}
       </div>
-      <nav className="settings-list" aria-label="Account settings">
+      <nav className="settings-list" aria-label="Account Settings">
         <button type="button" onClick={vm.st?.openIt}>
           Settings
         </button>
@@ -218,11 +238,18 @@ export function ProfilePanel({ vm }: { vm: TerminalViewModel }) {
         <button type="button" onClick={vm.notInPreview}>
           Referrals
         </button>
+        {vm.devAvail ? (
+          <>
+            <button type="button" onClick={vm.goDev}>
+              Developers
+            </button>
+          </>
+        ) : null}
         <button type="button" onClick={vm.notInPreview}>
-          Help and support
+          Help and Support
         </button>
         <button type="button" className="danger" onClick={vm.notInPreview}>
-          Sign out
+          Sign Out
         </button>
       </nav>
     </aside>

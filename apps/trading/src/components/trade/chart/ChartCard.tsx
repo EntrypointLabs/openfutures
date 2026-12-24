@@ -10,19 +10,17 @@ export function ChartCard({ vm }: { vm: TerminalViewModel }) {
     <div className="chart-card">
       <div className="fs-head">
         <img className="logo" src={vm.m?.logo} alt="" />
-        <b>{vm.m?.sym}-PERP</b>
+        <b>
+          {vm.m?.sym}
+          {vm.sfx}
+        </b>
         <span className="num fs-px">${vm.heroPrice}</span>
         <span className={`num ${vm.heroDir ?? ""}`}>{vm.heroDelta}</span>
         <span className="fs-venue">
           <img className="logo xxs" src={vm.V?.logo} data-venue="1" alt="" />
           {vm.V?.name}
         </span>
-        <button
-          type="button"
-          className="fs-close"
-          aria-label="Exit full screen"
-          onClick={vm.exitFs}
-        >
+        <button type="button" className="fs-close" aria-label="Exit Full Screen" onClick={vm.exitFs}>
           <svg
             width="18"
             height="18"

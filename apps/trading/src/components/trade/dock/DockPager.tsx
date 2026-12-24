@@ -24,7 +24,7 @@ export function DockPager({ vm }: { vm: TerminalViewModel }) {
           <button
             type="button"
             className="pg-arrow"
-            aria-label="Previous page"
+            aria-label="Previous Page"
             disabled={!!vm.pager?.prevDis}
             onClick={vm.pager?.prev}
           >
@@ -41,25 +41,25 @@ export function DockPager({ vm }: { vm: TerminalViewModel }) {
               <path d="m15 18-6-6 6-6" />
             </svg>
           </button>
-          {(vm.pager?.pages || []).map((page: any, i: any) => (
+          {(vm.pager?.pages || []).map((item: any, i: any) => (
             <Fragment key={i}>
-              {page != null && page.isGap ? (
+              {item != null && item.isGap ? (
                 <>
                   <span className="pg-gap" aria-hidden="true">
                     ...
                   </span>
                 </>
               ) : null}
-              {page != null && page.isNum ? (
+              {item != null && item.isNum ? (
                 <>
                   <button
                     type="button"
-                    className={page?.cls}
-                    aria-current={page?.cur}
-                    aria-label={`Page ${page?.label ?? ""}`}
-                    onClick={page?.pick}
+                    className={item?.cls}
+                    aria-current={item?.cur}
+                    aria-label={`Page ${item?.label ?? ""}`}
+                    onClick={item?.pick}
                   >
-                    {page?.label}
+                    {item?.label}
                   </button>
                 </>
               ) : null}
@@ -68,7 +68,7 @@ export function DockPager({ vm }: { vm: TerminalViewModel }) {
           <button
             type="button"
             className="pg-arrow"
-            aria-label="Next page"
+            aria-label="Next Page"
             disabled={!!vm.pager?.nextDis}
             onClick={vm.pager?.next}
           >
@@ -88,16 +88,16 @@ export function DockPager({ vm }: { vm: TerminalViewModel }) {
         </nav>
         <div className="pg-size">
           <span>Rows</span>
-          <div className="seg-sm" role="group" aria-label="Rows per page">
-            {(vm.pager?.sizes || []).map((size: any, i: any) => (
+          <div className="seg-sm" role="group" aria-label="Rows Per Page">
+            {(vm.pager?.sizes || []).map((item: any, i: any) => (
               <Fragment key={i}>
                 <button
                   type="button"
-                  className={size?.cls}
-                  aria-pressed={size?.pressed}
-                  onClick={size?.pick}
+                  className={item?.cls}
+                  aria-pressed={item?.pressed}
+                  onClick={item?.pick}
                 >
-                  {size?.label}
+                  {item?.label}
                 </button>
               </Fragment>
             ))}

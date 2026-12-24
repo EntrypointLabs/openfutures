@@ -8,7 +8,7 @@ export function AiPanel({ vm }: { vm: TerminalViewModel }) {
       <button
         type="button"
         className="ai-scrim"
-        aria-label="Close assistant"
+        aria-label="Close Assistant"
         onClick={vm.ai?.close}
       />
       <section className={vm.ai?.panelCls} role="dialog" aria-label="OpenFutures AI">
@@ -35,7 +35,7 @@ export function AiPanel({ vm }: { vm: TerminalViewModel }) {
             </svg>
           </button>
           <span className="ai-head-r">
-            <button type="button" className="ai-hb" aria-label="New chat" onClick={vm.ai?.newChat}>
+            <button type="button" className="ai-hb" aria-label="New Chat" onClick={vm.ai?.newChat}>
               <svg
                 width="18"
                 height="18"

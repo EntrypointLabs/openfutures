@@ -1,4 +1,4 @@
-import { generateTradeHistory } from "@/lib/tradeHistory";
+import { generateSpotTradeHistory, generateTradeHistory } from "@/lib/tradeHistory";
 import type { Order, Position, Trade } from "@openfutures/core";
 
 export const LIVE_BALANCE = 2500;
@@ -36,7 +36,7 @@ const RECENT_TRADES: Trade[] = [
     time: "Oct 2, 07:52",
     sym: "ETH",
     venue: "hyperliquid",
-    action: "Open long",
+    action: "Open Long",
     side: "long",
     price: 1996.1,
     qty: 2.5048,
@@ -47,7 +47,7 @@ const RECENT_TRADES: Trade[] = [
     time: "Oct 1, 21:10",
     sym: "BTC",
     venue: "binance",
-    action: "Open short",
+    action: "Open Short",
     side: "short",
     price: 87120,
     qty: 0.05,
@@ -58,7 +58,7 @@ const RECENT_TRADES: Trade[] = [
     time: "Oct 1, 14:03",
     sym: "SOL",
     venue: "bybit",
-    action: "Open long",
+    action: "Open Long",
     side: "long",
     price: 130.85,
     qty: 40,
@@ -69,7 +69,7 @@ const RECENT_TRADES: Trade[] = [
     time: "Sep 30, 18:40",
     sym: "DOGE",
     venue: "gmx",
-    action: "Close long",
+    action: "Close Long",
     side: "short",
     price: 0.1658,
     qty: 12000,
@@ -80,7 +80,7 @@ const RECENT_TRADES: Trade[] = [
     time: "Sep 30, 11:22",
     sym: "DOGE",
     venue: "gmx",
-    action: "Open long",
+    action: "Open Long",
     side: "long",
     price: 0.1614,
     qty: 12000,
@@ -91,7 +91,7 @@ const RECENT_TRADES: Trade[] = [
     time: "Sep 29, 16:05",
     sym: "PEPE",
     venue: "binance",
-    action: "Close short",
+    action: "Close Short",
     side: "long",
     price: 0.00000698,
     qty: 150000000,
@@ -113,4 +113,10 @@ export const liveTradeHistory: Trade[] = RECENT_TRADES.concat(
     "US500",
     "XAU",
   ]),
+);
+
+export const spotTradeHistory: Trade[] = generateSpotTradeHistory(
+  "spot-hist",
+  46,
+  Date.UTC(2026, 9, 2, 6, 40),
 );

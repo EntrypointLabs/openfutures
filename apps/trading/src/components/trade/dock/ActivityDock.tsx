@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import { BalancesTab } from "@/components/trade/dock/BalancesTab";
 import { DockPager } from "@/components/trade/dock/DockPager";
 import { FundingHistoryTab } from "@/components/trade/dock/FundingHistoryTab";
+import { HoldingsTab } from "@/components/trade/dock/HoldingsTab";
 import { OrderHistoryTab } from "@/components/trade/dock/OrderHistoryTab";
 import { OrdersTab } from "@/components/trade/dock/OrdersTab";
 import { PositionsTab } from "@/components/trade/dock/PositionsTab";
@@ -11,9 +12,9 @@ import type { AriaBoolean, TerminalViewModel } from "@/terminal/types";
 
 export function ActivityDock({ vm }: { vm: TerminalViewModel }) {
   return (
-    <section className="dock" aria-label="Your activity">
+    <section className="dock" aria-label="Your Activity">
       <div className="dock-head">
-        <div className="tabs" role="tablist" aria-label="Your activity">
+        <div className="tabs" role="tablist" aria-label="Your Activity">
           {(vm.ptabs || []).map((ptab: any, i: any) => (
             <Fragment key={i}>
               <button
@@ -63,6 +64,7 @@ export function ActivityDock({ vm }: { vm: TerminalViewModel }) {
       <div className="dock-body">
         {vm.tabSoc ? <SocialTab vm={vm} /> : null}
         {vm.tabPos ? <PositionsTab vm={vm} /> : null}
+        {vm.tabHold ? <HoldingsTab vm={vm} /> : null}
         {vm.tabOrd ? <OrdersTab vm={vm} /> : null}
         {vm.tabHist ? <TradeHistoryTab vm={vm} /> : null}
         {vm.tabBal ? <BalancesTab vm={vm} /> : null}

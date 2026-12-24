@@ -4,8 +4,8 @@ import type { TerminalViewModel } from "@/terminal/types";
 
 export function MarketDetails({ vm }: { vm: TerminalViewModel }) {
   return (
-    <section className="m-section m-tabsec" aria-label="Market details">
-      <div className="m-tabs" role="tablist" aria-label="Market details">
+    <section className="m-section m-tabsec" aria-label="Market Details">
+      <div className="m-tabs" role="tablist" aria-label="Market Details">
         {(vm.mtabs || []).map((mtab: any, i: any) => (
           <Fragment key={i}>
             <button
@@ -15,7 +15,20 @@ export function MarketDetails({ vm }: { vm: TerminalViewModel }) {
               aria-selected={mtab?.pressed}
               onClick={mtab?.pick}
             >
-              {mtab?.label}
+              <span className="ms-ic" aria-hidden="true">
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  style={{ fill: "none", stroke: "currentColor" }}
+                >
+                  <path d={mtab?.ic} />
+                </svg>
+              </span>
+              <span>{mtab?.label}</span>
             </button>
           </Fragment>
         ))}
@@ -31,7 +44,7 @@ export function MarketDetails({ vm }: { vm: TerminalViewModel }) {
               <button
                 type="button"
                 className="ctrl-btn num"
-                aria-label="Price grouping, tap to change"
+                aria-label="Price Grouping, Tap to Change"
                 onClick={vm.cycleTick}
               >
                 {vm.tickText}
@@ -39,7 +52,7 @@ export function MarketDetails({ vm }: { vm: TerminalViewModel }) {
               <button
                 type="button"
                 className="ctrl-btn"
-                aria-label="Size unit, tap to change"
+                aria-label="Size Unit, Tap to Change"
                 onClick={vm.toggleUnit}
               >
                 {vm.unitLabel}
@@ -115,7 +128,7 @@ export function MarketDetails({ vm }: { vm: TerminalViewModel }) {
             ))}
           </dl>
           <div className="mi-venues">
-            <span>Listed on</span>
+            <span>Listed On</span>
             <span className="mi-vlogos">
               {(vm.info?.venues || []).map((venue: any, i: any) => (
                 <Fragment key={i}>
@@ -179,9 +192,9 @@ export function MarketDetails({ vm }: { vm: TerminalViewModel }) {
                   <span className="fg-mark" style={parseStyle(`left: ${vm.soc?.fg?.pos ?? ""}%`)} />
                 </div>
                 <div className="fg-scale">
-                  <span>Extreme fear</span>
+                  <span>Extreme Fear</span>
                   <span>Neutral</span>
-                  <span>Extreme greed</span>
+                  <span>Extreme Greed</span>
                 </div>
                 <p className="fg-line num">
                   Yesterday {vm.soc?.fg?.yday}, last week {vm.soc?.fg?.week}
@@ -200,7 +213,7 @@ export function MarketDetails({ vm }: { vm: TerminalViewModel }) {
                   ))}
                 </div>
               </section>
-              <section className="soc-pulse" aria-label="Social activity">
+              <section className="soc-pulse" aria-label="Social Activity">
                 <div>
                   <span>Mentions, 24h</span>
                   <b className="num">{vm.soc?.mentions}</b>
@@ -209,7 +222,7 @@ export function MarketDetails({ vm }: { vm: TerminalViewModel }) {
                   </small>
                 </div>
                 <div>
-                  <span>Bullish posts</span>
+                  <span>Bullish Posts</span>
                   <b className="num">{vm.soc?.bull}%</b>
                   <span className="soc-split">
                     <i style={parseStyle(`width: ${vm.soc?.bull ?? ""}%`)} />

@@ -158,7 +158,7 @@ export function MarketDetail({
       <aside className="md-side">
         <div className="md-side-head">
           <b>Exchanges</b>
-          <span>By open interest</span>
+          <span>{wd?.sideSub}</span>
         </div>
         <div className="md-ex-list">
           {(wd?.ex || []).map((exItem, i2) => (
@@ -176,7 +176,7 @@ export function MarketDetail({
                 </span>
                 <span className="mx-num num">
                   <b>{exItem?.price}</b>
-                  <small className={exItem?.fundCls}>{exItem?.fund} APR</small>
+                  <small className={exItem?.fundCls}>{exItem?.fund}</small>
                 </span>
                 <span className="mx-share num">
                   <i>
@@ -196,7 +196,7 @@ export function MarketDetail({
               <span className={wd?.sel?.dotCls} />
               <small className="num">{wd?.sel?.lat}</small>
             </span>
-            <IconToggle items={vm.wdsel} label="Exchange detail" className="seg-sm" role="group" />
+            <IconToggle items={vm.wdsel} label="Exchange Detail" className="seg-sm" role="group" />
           </div>
           {wd?.selBook ? (
             <>
@@ -228,7 +228,7 @@ export function MarketDetail({
               ))}
               <div className="md-sel-foot num">
                 <span>Spread {wd?.sel?.spread}</span>
-                <span>Basis {wd?.sel?.basis}</span>
+                <span>{wd?.sel?.footR}</span>
               </div>
             </>
           ) : null}

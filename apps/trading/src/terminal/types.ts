@@ -1,8 +1,21 @@
+import type { AuthStep } from "@/terminal/developers/state";
 import type { buildViewModel } from "./viewModel";
 
 export type TerminalViewModel = ReturnType<typeof buildViewModel>;
 
-export type Screen = "home" | "detail" | "watch" | "prop" | "liquidity" | "profile";
+export type Screen =
+  | "home"
+  | "detail"
+  | "watch"
+  | "prop"
+  | "liquidity"
+  | "profile"
+  | "predict"
+  | "positions"
+  | "activity"
+  | "watchlist"
+  | "points"
+  | "developers";
 
 /** Initial UI state, mainly used to deep-link into a screen or to script the app in tests. */
 export interface AppProps {
@@ -14,6 +27,7 @@ export interface AppProps {
   initialChart?: "candle" | "line";
   initialSheet?: "closed" | "long" | "short";
   initialDrawer?: "closed" | "open";
+  initialMode?: "spot" | "perps";
   initialTab?: string;
   initialProfile?: "open";
   initialVenuePanel?: "open";
@@ -21,6 +35,10 @@ export interface AppProps {
   initialWatchBook?: string | null;
   initialWview?: string;
   initialWdtab?: string;
+  /** Developer portal: open signed in, and where the signed-out flow starts. */
+  initialPlatformAuth?: boolean;
+  initialAuthMode?: "in" | "up";
+  initialAuthStep?: AuthStep;
   /** Merged over the default state; any state key is accepted. */
   initialState?: Record<string, unknown>;
   /** Embed the hosted TradingView widget instead of the built-in lightweight chart. */
