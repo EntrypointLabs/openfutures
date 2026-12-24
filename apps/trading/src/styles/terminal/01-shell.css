@@ -7,6 +7,7 @@
 }
 .app {
   height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   background: var(--bg-m);
@@ -49,8 +50,10 @@
   font-weight: 500;
   white-space: nowrap;
 }
-.nav button:hover {
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .nav button:hover {
+    color: var(--text);
+  }
 }
 .nav button.is-active {
   background: var(--hover);
@@ -75,16 +78,20 @@
   font-weight: 500;
   white-space: nowrap;
 }
-.btn:hover {
-  background: var(--hover);
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover {
+    background: var(--hover);
+  }
 }
 .btn-primary {
   background: var(--text);
   color: var(--on-inv);
   border-color: var(--text);
 }
-.btn-primary:hover {
-  background: #e4e4e2;
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover {
+    background: #e4e4e2;
+  }
 }
 .btn-icon {
   width: 44px;
@@ -206,15 +213,24 @@
   transform: translate(-50%, -50%);
   transition: background 0.12s;
 }
-.handle:hover:before,
 .handle.is-active:before,
 .handle:focus-visible:before {
   width: 3px;
   background: var(--text);
 }
-.handle:hover span,
+@media (hover: hover) and (pointer: fine) {
+  .handle:hover:before {
+    width: 3px;
+    background: var(--text);
+  }
+}
 .handle.is-active span {
   background: var(--text);
+}
+@media (hover: hover) and (pointer: fine) {
+  .handle:hover span {
+    background: var(--text);
+  }
 }
 .handle:focus-visible {
   outline: none;
@@ -360,8 +376,10 @@
   font-size: 13px;
   white-space: nowrap;
 }
-.pill:hover {
-  border-color: var(--line-4);
+@media (hover: hover) and (pointer: fine) {
+  .pill:hover {
+    border-color: var(--line-4);
+  }
 }
 .pill.is-active {
   background: var(--text);
@@ -384,8 +402,10 @@
   background: transparent;
   text-align: left;
 }
-.mk-row:hover {
-  background: var(--raised);
+@media (hover: hover) and (pointer: fine) {
+  .mk-row:hover {
+    background: var(--raised);
+  }
 }
 .mk-row.is-active {
   background: var(--hover);
@@ -452,9 +472,11 @@
   font-size: 16px;
   font-weight: 600;
 }
-.asset-btn:hover,
-.venue-btn:hover {
-  border-color: var(--line-4);
+@media (hover: hover) and (pointer: fine) {
+  .asset-btn:hover,
+  .venue-btn:hover {
+    border-color: var(--line-4);
+  }
 }
 .venue-btn {
   display: inline-flex;
@@ -501,8 +523,10 @@
   background: var(--hover);
   text-align: left;
 }
-.best-opt:hover {
-  border-color: var(--line-4);
+@media (hover: hover) and (pointer: fine) {
+  .best-opt:hover {
+    border-color: var(--line-4);
+  }
 }
 .best-opt.is-selected {
   border-color: var(--text);
@@ -670,8 +694,10 @@
   padding-top: 4px;
   padding-bottom: 6px;
 }
-button.vrow:hover {
-  background: var(--hover);
+@media (hover: hover) and (pointer: fine) {
+  button.vrow:hover {
+    background: var(--hover);
+  }
 }
 button.vrow.is-selected {
   background: var(--active);
@@ -763,8 +789,10 @@ button.vrow.is-selected {
   font-size: 13px;
   font-weight: 500;
 }
-.seg-sm button:hover {
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .seg-sm button:hover {
+    color: var(--text);
+  }
 }
 .seg-sm button.is-active {
   background: var(--text);

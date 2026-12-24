@@ -381,9 +381,11 @@
   color: var(--text);
   text-align: left;
 }
-.post:hover,
-.news:hover {
-  background: var(--hover);
+@media (hover: hover) and (pointer: fine) {
+  .post:hover,
+  .news:hover {
+    background: var(--hover);
+  }
 }
 .post-av {
   flex: none;
@@ -813,11 +815,14 @@ img.logo[data-asset] {
   cursor: pointer;
   transition: box-shadow 0.12s;
 }
-img.logo[data-asset]:hover {
-  box-shadow: 0 0 0 2px var(--line-4);
+@media (hover: hover) and (pointer: fine) {
+  img.logo[data-asset]:hover {
+    box-shadow: 0 0 0 2px var(--line-4);
+  }
 }
 .asd {
   max-height: 88vh;
+  max-height: 88dvh;
 }
 .asd-head {
   display: flex;
@@ -952,8 +957,10 @@ img.logo[data-asset]:hover {
   color: var(--text-4);
   opacity: 0.6;
 }
-.sf-ic:hover:not(:disabled) {
-  background: var(--hover);
+@media (hover: hover) and (pointer: fine) {
+  .sf-ic:hover:not(:disabled) {
+    background: var(--hover);
+  }
 }
 .sf-ic.sm {
   width: 30px;
@@ -1168,6 +1175,7 @@ img.logo[data-asset]:hover {
   height: 7px;
   border-radius: 2px;
   background: var(--text);
+  animation: livePulse 2s ease-out infinite;
 }
 .st-fg {
   display: inline-flex;
@@ -1379,9 +1387,13 @@ img.logo[data-asset]:hover {
   gap: 28px;
   padding-right: 28px;
 }
-.ticker:hover .tk-track,
 .ticker:focus-within .tk-track {
   animation-play-state: paused;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ticker:hover .tk-track {
+    animation-play-state: paused;
+  }
 }
 @keyframes tkScroll {
   0% {
@@ -1423,8 +1435,10 @@ img.logo[data-asset]:hover {
   font-weight: 600;
   white-space: nowrap;
 }
-.ms-opt:hover:not(.is-on) {
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .ms-opt:hover:not(.is-on) {
+    color: var(--text);
+  }
 }
 .ms-ic {
   display: grid;
@@ -1453,6 +1467,9 @@ img.logo[data-asset]:hover {
 .acct-ic svg {
   width: 16px;
   height: 16px;
+}
+.tabbar.tb-3 {
+  grid-template-columns: repeat(3, 1fr);
 }
 .m-list-plain {
   padding: 0 2px;
@@ -1528,4 +1545,10 @@ img.logo[data-asset]:hover {
     width: 22px;
     height: 22px;
   }
+}
+.app[data-theme="light"] .ai-mark {
+  background: #111;
+}
+.app[data-theme="light"] .ai-mark .bmark-g {
+  fill: #fff;
 }

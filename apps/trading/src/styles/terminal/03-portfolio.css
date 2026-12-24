@@ -157,10 +157,15 @@
   background: transparent;
   font-weight: 500;
 }
-.profile-btn:hover,
 .profile-btn[aria-expanded="true"] {
   background: var(--hover);
   border-color: var(--line-4);
+}
+@media (hover: hover) and (pointer: fine) {
+  .profile-btn:hover {
+    background: var(--hover);
+    border-color: var(--line-4);
+  }
 }
 .avatar {
   display: inline-grid;
@@ -186,7 +191,6 @@
   font-size: 10px;
 }
 .page {
-  position: relative;
   display: none;
   flex: 1;
   min-height: 0;
@@ -291,9 +295,10 @@
 }
 .wt-row {
   display: grid;
-  grid-template-columns:
-    minmax(230px, 2fr) repeat(2, minmax(96px, 1fr)) 92px repeat(2, minmax(96px, 1fr))
-    minmax(150px, 1.3fr) minmax(90px, 0.9fr) 104px 84px;
+  grid-template-columns: minmax(230px, 2fr) repeat(2, minmax(96px, 1fr)) 92px repeat(
+      2,
+      minmax(96px, 1fr)
+    ) minmax(150px, 1.3fr) minmax(90px, 0.9fr) 104px 84px;
   align-items: center;
   column-gap: 12px;
   min-width: 1180px;
@@ -320,7 +325,11 @@
 .wt-group:last-of-type {
   border-bottom: 0;
 }
-.wt-group:hover,
+@media (hover: hover) and (pointer: fine) {
+  .wt-group:hover {
+    background: var(--raised);
+  }
+}
 .wt-group.is-open {
   background: var(--raised);
 }
@@ -336,9 +345,13 @@
   font-size: 12px;
   font-weight: 500;
 }
-.sort-btn:hover,
 .sort-btn.is-active {
   color: var(--text);
+}
+@media (hover: hover) and (pointer: fine) {
+  .sort-btn:hover {
+    color: var(--text);
+  }
 }
 .wasset {
   display: flex;

@@ -1,0 +1,289 @@
+/* Shared controls added after the v90 rebuild: info tips, icon toggles and icon-only snapshot
+   buttons. Loaded after the screen partials so these rules win over the older variants. */
+.ib {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-left: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--text-3);
+  vertical-align: middle;
+  cursor: help;
+  flex: none;
+}
+.ib:hover,
+.ib:focus-visible {
+  color: var(--text);
+}
+.ib:after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 60;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translate(-50%);
+  width: max-content;
+  max-width: 260px;
+  padding: 8px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--line-3);
+  background: var(--surface);
+  box-shadow: 0 12px 32px #00000073;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+  text-align: left;
+  white-space: normal;
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+.ib:hover:after,
+.ib:focus-visible:after {
+  opacity: 1;
+}
+.th-i,
+.dt-i,
+.h-i {
+  display: inline-flex;
+  align-items: center;
+}
+.lq-th .ib:after,
+.pv-th .ib:after {
+  bottom: auto;
+  top: calc(100% + 8px);
+}
+.lq-th > span:last-of-type .ib:after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+.lq-card,
+.exc2,
+.lq-traders,
+.lq-chart {
+  overflow: visible;
+}
+.lq-head .snap-btn {
+  margin-left: auto;
+}
+.lq-th > * {
+  white-space: nowrap !important;
+}
+.lq-lr.lq-th > * {
+  white-space: nowrap !important;
+}
+.lq-tr,
+.lq-row {
+  grid-template-columns: minmax(250px, 1.4fr) minmax(84px, 0.6fr) minmax(96px, 0.6fr) repeat(
+      4,
+      minmax(124px, 1fr)
+    ) minmax(150px, 1fr) minmax(130px, 1fr) minmax(116px, 0.7fr) 112px !important;
+}
+@media (max-width: 767px) {
+  .lq-tr,
+  .lq-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+  }
+}
+@media (min-width: 768px) {
+  .lq-tr,
+  .lq-row {
+    column-gap: 18px !important;
+  }
+}
+.lq-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  margin: 0;
+  border-bottom: 1px solid var(--line-2);
+}
+.lq-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 20px;
+  border-right: 1px solid var(--line-2);
+}
+.lq-stats > div:last-child {
+  border-right: 0;
+}
+.lq-stats span {
+  font-size: 12px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.lq-stats b {
+  font-size: 20px;
+  font-weight: 700;
+}
+.lq-stats b.up {
+  color: var(--up);
+}
+.lq-stats b.down {
+  color: var(--down);
+}
+.lq-plot-t {
+  grid-template-rows: 300px 26px !important;
+}
+.lq-charts2 > .lq-chart {
+  display: flex;
+  flex-direction: column;
+}
+@media (max-width: 767px) {
+  .lq-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .lq-stats > div:nth-child(2) {
+    border-right: 0;
+  }
+  .lq-stats > div:nth-child(-n + 2) {
+    border-bottom: 1px solid var(--line-2);
+  }
+  .lq-plot-t {
+    grid-template-rows: 200px 26px !important;
+  }
+}
+.ttg {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 2px !important;
+  padding: 3px !important;
+  border-radius: 4px !important;
+  border: 1px solid var(--line-3) !important;
+  background: var(--sunken) !important;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ttg::-webkit-scrollbar {
+  display: none;
+}
+.ttg > button,
+.ttg > sc-for > button {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 8px !important;
+  height: 32px !important;
+  min-width: 0;
+  padding: 0 12px 0 4px !important;
+  border: 0 !important;
+  border-radius: 4px !important;
+  background: transparent !important;
+  color: var(--text-3) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  white-space: nowrap;
+  flex: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ttg button:hover:not(.is-active):not(.is-on) {
+    color: var(--text) !important;
+  }
+}
+.ttg button.is-active,
+.ttg button.is-on {
+  background: var(--active) !important;
+  color: var(--text) !important;
+}
+.ttg .ms-ic {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 2px;
+  color: inherit;
+  flex: none;
+}
+.ttg button.is-active .ms-ic,
+.ttg button.is-on .ms-ic {
+  background: var(--text);
+  color: var(--on-inv);
+}
+.mw-sticky.ttg {
+  display: flex !important;
+  width: auto;
+}
+.mw-sticky.ttg > button {
+  flex: 1 !important;
+}
+.segmented.ttg {
+  display: grid !important;
+  grid-template-columns: repeat(3, 1fr);
+}
+.segmented.ttg > button {
+  width: 100%;
+}
+.seg button svg {
+  flex: none;
+  margin-right: 6px;
+}
+.seg button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+@media (max-width: 767px) {
+  .ttg > button {
+    height: 36px !important;
+    padding: 0 10px 0 4px !important;
+  }
+  .mw-sticky.ttg {
+    margin: 0 -12px 12px;
+    border-radius: 0 !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
+    background: color-mix(in srgb, var(--bg-m) 92%, transparent) !important;
+  }
+}
+.mw-kpi .ib:after,
+.lq-kpi .ib:after,
+.lq-stats .ib:after {
+  bottom: auto;
+  top: calc(100% + 8px);
+}
+.mw-card-h .ib:after {
+  bottom: auto;
+  top: calc(100% + 8px);
+  left: 0;
+  transform: none;
+}
+.mw-h3 .ib:after {
+  bottom: auto;
+  top: calc(100% + 8px);
+  left: 0;
+  transform: none;
+}
+@media (min-width: 768px) {
+  .mw-kpi,
+  .lq-kpi,
+  .lq-kpis,
+  .mw-kpis {
+    overflow: visible;
+  }
+}
+@media (min-width: 768px) {
+  .mw-sticky.ttg {
+    display: none !important;
+  }
+}
+.ib:after {
+  display: none;
+}
+.ib:hover:after,
+.ib:focus-visible:after {
+  display: block;
+}
+.pp2 {
+  max-width: 1280px;
+}

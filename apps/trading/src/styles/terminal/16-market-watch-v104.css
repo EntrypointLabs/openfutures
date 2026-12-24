@@ -1,19 +1,10 @@
 /* Market Watch changes from prototype v104: venue insight cards, live-feed chips and the
    placement of info tips on the watch page. Loaded last so it wins over 12/13 and 15. */
-
-/* Venue Insights: two roomy cards per row (one below 1100px) replacing the compact v90 cards. */
-.ex-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(480px, 1fr));
-  gap: 20px;
-}
 .exc2 {
   display: flex;
   flex-direction: column;
   gap: 20px;
-  padding: 24px 26px;
-  /* Info tips in the stats grid must not be clipped by the card. */
-  overflow: visible;
+  padding: 24px 26px !important;
 }
 .ex2-top {
   display: flex;
@@ -55,7 +46,6 @@
   font-weight: 700;
   letter-spacing: 0.02em;
 }
-/* Feed status chip: "Live, 61 ms" or, amber, "Delayed, 420 ms". */
 .exc-live {
   display: inline-flex;
   align-items: center;
@@ -75,11 +65,11 @@
   border-radius: 2px;
   background: var(--up);
 }
-.exc-live.slow {
-  color: #e5b75a;
-}
 .exc-live.slow i {
   background: #e5b75a;
+}
+.exc-live.slow {
+  color: #e5b75a;
 }
 .ex2-lead {
   margin: 0;
@@ -175,17 +165,19 @@
 .ex2-grid dd.down {
   color: var(--down);
 }
+.ex2-grid small {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-3);
+}
 @media (max-width: 1100px) {
   .ex-cards {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) !important;
   }
 }
 @media (max-width: 767px) {
-  .ex-cards {
-    gap: 14px;
-  }
   .exc2 {
-    padding: 18px;
+    padding: 18px !important;
     gap: 16px;
   }
   .ex2-oi {
@@ -205,64 +197,222 @@
     padding: 0 8px;
     font-size: 11px;
   }
-}
-
-/* Info tips on the watch page open downwards: KPI tiles and card headers sit at the top of
-   their containers, where an upward tip would be clipped by the sticky top bar. */
-.mw-kpi .ib::after,
-.mw-card-h .ib::after,
-.mw-h3 .ib::after {
-  bottom: auto;
-  top: calc(100% + 8px);
-}
-/* Let KPI tips escape the tile row on tablet and desktop (phones scroll the row sideways). */
-@media (min-width: 768px) {
-  .mw-kpis,
-  .mw-kpi {
-    overflow: visible;
+  .ex-cards {
+    gap: 14px !important;
   }
 }
-/* Hidden tips take no room, so they never widen a scroll container on the watch page. */
-.page-watch .ib::after {
-  display: none;
+.lq-charts2 {
+  margin-top: 16px;
 }
-.page-watch .ib:hover::after,
-.page-watch .ib:focus-visible::after {
-  display: block;
+.lq-pie {
+  display: grid;
+  grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+  gap: 28px;
+  align-items: center;
+  padding: 20px 24px 24px;
 }
-
-/* Layout fixes over the v104 prototype, which on phones stacked the Venue Insights (i) under
-   its heading and let the DEX/CEX chip run under the live-feed chip. */
-.ex2-id b {
-  flex-wrap: wrap;
-  row-gap: 4px;
+.lq-pie-fig {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
 }
-@media (max-width: 767px) {
-  .mw-h3.h-i {
-    flex-direction: row;
-    align-items: center;
-  }
-  .ex2-oi {
-    gap: 12px;
-  }
+.lq-pie-fig svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
-
-/* Tip placement fixes (v104 clipped these): the last KPI tile's tip opens leftwards so it stays
-   on screen, and on phones, where the KPI row scrolls sideways and cards clip their content,
-   the open tip is pinned across the screen width, above the tab bar and assistant button. */
-.mw-kpi:last-child .ib::after {
-  left: auto;
+.lq-pie-fig path {
+  cursor: pointer;
+  transition: fill-opacity 0.12s;
+}
+.lq-pie-c {
+  position: absolute;
+  top: 0;
   right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  pointer-events: none;
+  text-align: center;
+  padding: 0 26%;
+}
+.lq-pie-c span {
+  font-size: 12.5px;
+  color: var(--text-3);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lq-pie-c b {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.lq-pie-c b.up {
+  color: var(--up);
+}
+.lq-pie-c b.down {
+  color: var(--down);
+}
+.lq-pie-c small {
+  font-size: 11.5px;
+  color: var(--text-3);
+  line-height: 1.35;
+}
+.lq-pie-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.lq-pie-side h4 {
+  margin: 10px 0 2px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+.lq-pie-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.lq-pie-split > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 4px;
+  background: var(--sunken);
+  border: 1px solid var(--line-2);
+}
+.lq-pie-split span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.lq-pie-split i,
+.lq-pl-row i {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  flex: none;
+}
+.lq-pie-split b {
+  font-size: 18px;
+  font-weight: 700;
+}
+.lq-pie-split b.up {
+  color: var(--up);
+}
+.lq-pie-split b.down {
+  color: var(--down);
+}
+.lq-pie-split small {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.lq-pl-row {
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1.4fr) repeat(3, minmax(0, 0.8fr));
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 4px;
+  font-size: 13px;
+  cursor: default;
+}
+.lq-pl-row b {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lq-pl-row span {
+  text-align: right;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.lq-pl-row span.up {
+  color: var(--up);
+}
+.lq-pl-row span.down {
+  color: var(--down);
+}
+.lq-pl-row.is-on {
+  background: var(--hover);
+}
+@media (hover: hover) and (pointer: fine) {
+  .lq-pl-row:hover {
+    background: var(--hover);
+  }
+}
+@media (max-width: 1279px) {
+  .lq-charts2 {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
 }
 @media (max-width: 767px) {
-  .page-watch .ib::after {
-    position: fixed;
-    top: auto;
-    bottom: calc(136px + env(safe-area-inset-bottom, 0px));
-    left: 16px;
-    right: 16px;
-    width: auto;
-    max-width: none;
-    transform: none;
+  .lq-pie {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px;
+  }
+  .lq-pie-fig {
+    max-width: 300px;
+    margin: 0 auto;
+  }
+  .lq-pl-row {
+    grid-template-columns: 9px minmax(0, 1.3fr) repeat(2, minmax(0, 0.8fr));
+  }
+  .lq-pl-row span:nth-of-type(1) {
+    display: none;
+  }
+}
+.lq-plot-r {
+  grid-template-columns: 52px minmax(0, 1fr) 56px !important;
+  grid-template-rows: 330px 26px !important;
+}
+.lq-plot-r .lq-x {
+  grid-column: 2;
+}
+.lq-yr {
+  grid-column: 3;
+  grid-row: 1;
+  position: relative;
+}
+.lq-yr span {
+  position: absolute;
+  left: 8px;
+  transform: translateY(-50%);
+  font-size: 11px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.lq-pie-c {
+  padding: 0 30%;
+}
+.lq-pie-c b {
+  font-size: 20px;
+}
+.lq-pie-c small {
+  font-size: 11px;
+}
+@media (max-width: 767px) {
+  .lq-plot-r {
+    grid-template-columns: 0 minmax(0, 1fr) 0 !important;
+    grid-template-rows: 200px 26px !important;
+  }
+  .lq-yr span {
+    left: auto;
+    right: 4px;
+    transform: translateY(-120%);
+    color: var(--text-4);
   }
 }

@@ -143,10 +143,15 @@
   font-size: 13px;
   font-weight: 600;
 }
-.ta-ind:hover,
 .ta-ind.is-open {
   background: var(--hover);
   color: var(--text);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ta-ind:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .ta-count {
   display: inline-grid;
@@ -177,9 +182,11 @@
   font-size: 15px;
   line-height: 1;
 }
-.ta-tool:hover:not(:disabled) {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .ta-tool:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .ta-tool.is-on {
   border: 1.5px dashed var(--text-3);
@@ -231,8 +238,10 @@
   color: var(--text);
   text-align: left;
 }
-.ta-mi:hover {
-  background: var(--hover);
+@media (hover: hover) and (pointer: fine) {
+  .ta-mi:hover {
+    background: var(--hover);
+  }
 }
 .ta-mi > i {
   flex: none;
@@ -317,6 +326,7 @@
     bottom: 0;
     width: auto;
     max-height: 70vh;
+    max-height: 70dvh;
     z-index: 155;
     border-radius: 4px 4px 0 0;
     padding: 10px 10px calc(14px + env(safe-area-inset-bottom, 0px));
@@ -439,9 +449,11 @@
   color: var(--up);
   box-shadow: none;
 }
-.chart-card .chart-bar .tf-seg button:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .chart-card .chart-bar .tf-seg button:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .chart-card .chart-bar .tf-seg:after {
   display: none;
@@ -463,9 +475,11 @@
   background: transparent;
   color: var(--text-2);
 }
-.cb-ic:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .cb-ic:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .ta-anchor {
   position: relative;
@@ -620,9 +634,11 @@
   font-size: 12.5px;
   font-weight: 600;
 }
-.chf-b:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .chf-b:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .chf-b.is-on {
   color: var(--up);
@@ -1253,9 +1269,11 @@
   font-size: 13px;
   font-weight: 600;
 }
-.mwc-btn:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .mwc-btn:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .mwc-types,
 .mwc-seg {
@@ -1380,6 +1398,12 @@
   box-shadow: 0 16px 40px #00000073;
   pointer-events: none;
 }
+.mwc-tip.tip-r {
+  transform: translate(14px);
+}
+.mwc-tip.tip-l {
+  transform: translate(calc(-100% - 14px));
+}
 .tip-h {
   display: flex;
   justify-content: space-between;
@@ -1413,7 +1437,6 @@
   right: 0;
   bottom: 0;
   left: 0;
-  z-index: 2;
   cursor: crosshair;
   touch-action: pan-y;
 }
@@ -1460,9 +1483,11 @@
 .mwc-r.is-on {
   color: var(--up);
 }
-.mwc-r:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .mwc-r:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .mwc-rtext {
   font-size: 12px;
@@ -1549,7 +1574,7 @@
   text-decoration: line-through;
 }
 .mwc-lg.is-off i {
-  opacity: 0.3;
+  opacity: 0.5;
 }
 .mw-h3 {
   display: flex;
@@ -1710,9 +1735,11 @@
   color: var(--text);
   text-align: left;
 }
-.cy:hover {
-  border-color: var(--line-4);
-  background: var(--hover);
+@media (hover: hover) and (pointer: fine) {
+  .cy:hover {
+    border-color: var(--line-4);
+    background: var(--hover);
+  }
 }
 .cy-m {
   display: flex;

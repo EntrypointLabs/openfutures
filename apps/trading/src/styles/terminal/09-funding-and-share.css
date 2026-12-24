@@ -20,6 +20,7 @@
   right: 0;
   bottom: 0;
   max-height: 90vh;
+  max-height: 90dvh;
   overflow-y: auto;
   padding: 22px 16px calc(22px + env(safe-area-inset-bottom, 0px));
   border-radius: 4px 4px 0 0;
@@ -103,8 +104,10 @@
   text-align: left;
   color: var(--text);
 }
-.fd-opt:hover {
-  border-color: var(--line-4);
+@media (hover: hover) and (pointer: fine) {
+  .fd-opt:hover {
+    border-color: var(--line-4);
+  }
 }
 .fd-txt {
   display: flex;
@@ -305,7 +308,6 @@
 .tab.is-active .count,
 .tabbar .tb-count,
 .pg-num.is-on,
-.pg-num.is-on:hover,
 .st-tab.is-on,
 .hm-act.primary,
 .hm-mbtn.primary,
@@ -328,10 +330,17 @@
   border-color: var(--accent);
   color: var(--on-accent);
 }
-.btn-primary:hover,
-.hm-mbtn.primary:hover,
-.fd-cta:hover:not(:disabled) {
-  filter: brightness(1.08);
+@media (hover: hover) and (pointer: fine) {
+  .pg-num.is-on:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+  }
+  .btn-primary:hover,
+  .hm-mbtn.primary:hover,
+  .fd-cta:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
 }
 .pill.is-active .pill-count,
 .hm-pills .pill.is-active .pill-count,
@@ -386,13 +395,17 @@
 .pg-filter input {
   accent-color: var(--accent);
 }
-.handle:hover:before,
 .handle.is-active:before,
 .handle:focus-visible:before,
-.handle-h:hover:before,
 .handle-h.is-active:before,
 .handle-h:focus-visible:before {
   background: var(--accent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .handle:hover:before,
+  .handle-h:hover:before {
+    background: var(--accent);
+  }
 }
 :focus-visible {
   outline-color: var(--accent);
@@ -461,6 +474,7 @@
   transform: translate(-50%, -50%);
   width: min(900px, calc(100% - 32px));
   max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px);
   overflow: auto;
   border-radius: 4px;
   border: 1px solid var(--line-3);
@@ -1088,6 +1102,7 @@
     transform: none;
     width: auto;
     max-height: 94vh;
+    max-height: 94dvh;
     border-radius: 4px 4px 0 0;
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
@@ -1186,11 +1201,15 @@
 .rbar span,
 .pp-dot,
 .cursor-dot,
-.handle:hover span,
 .handle.is-active span,
 .handle:focus-visible span,
 .mode-dot:not(.prop) {
   background: var(--accent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .handle:hover span {
+    background: var(--accent);
+  }
 }
 .pr-now {
   background: var(--accent);
@@ -1261,12 +1280,19 @@
 .st-tab.is-on,
 .fd-net.is-on,
 .pg-num.is-on,
-.pg-num.is-on:hover,
 .wviews .seg-sm button.is-active {
   background: var(--accent-soft);
   color: var(--text);
   border: 1.5px dashed var(--accent);
   box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .pg-num.is-on:hover {
+    background: var(--accent-soft);
+    color: var(--text);
+    border: 1.5px dashed var(--accent);
+    box-shadow: none;
+  }
 }
 .hb-pill.is-on {
   background: transparent;
@@ -1430,9 +1456,13 @@
 .hm-pills .pill.is-active,
 .st-tab.is-on,
 .fd-net.is-on,
-.pg-num.is-on,
-.pg-num.is-on:hover {
+.pg-num.is-on {
   border-color: var(--text-3);
+}
+@media (hover: hover) and (pointer: fine) {
+  .pg-num.is-on:hover {
+    border-color: var(--text-3);
+  }
 }
 .fd-badge {
   background: #2d63f5;
@@ -1647,8 +1677,7 @@ kbd {
 .range::-moz-range-thumb {
   border-radius: 2px;
 }
-/* Firefox only: in the prototype this rule also named the WebKit track, which made WebKit
-   browsers drop it, so their track keeps the 4px radius set earlier. */
+.range::-webkit-slider-runnable-track,
 .range::-moz-range-track,
 .range::-moz-range-progress {
   border-radius: 2px;
@@ -1842,6 +1871,20 @@ kbd {
 .m-tab.is-on {
   background: var(--active);
   color: var(--text);
+}
+.m-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+}
+.m-tab .ms-ic {
+  display: none;
+}
+.m-tab > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .m-subhead {
   display: flex;
