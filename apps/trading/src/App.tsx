@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { ProfilePanel } from "@/components/account/ProfilePanel";
 import { AiLauncher } from "@/components/ai/AiLauncher";
 import { AiPanel } from "@/components/ai/AiPanel";
@@ -12,6 +13,7 @@ import { SettingsSheet } from "@/components/overlays/SettingsSheet";
 import { ShareSheet } from "@/components/overlays/ShareSheet";
 import { Toast } from "@/components/overlays/Toast";
 import { TpSlSheet } from "@/components/overlays/TpSlSheet";
+import { PredictLayer } from "@/components/predict/PredictLayer";
 import { MobileBar } from "@/components/shell/MobileBar";
 import { SkipLink } from "@/components/shell/SkipLink";
 import { TabBar } from "@/components/shell/TabBar";
@@ -19,6 +21,10 @@ import { Ticker } from "@/components/shell/Ticker";
 import { Topbar } from "@/components/shell/Topbar";
 import { AppRoutes } from "@/router/AppRoutes";
 import { useTerminal } from "@/terminal/useTerminal";
+
+const WatchDetailSheet = lazy(() =>
+  import("@/components/watch/WatchDetailSheet").then((m) => ({ default: m.WatchDetailSheet })),
+);
 
 export function App(props: any) {
   const vm = useTerminal(props);
@@ -42,6 +48,11 @@ export function App(props: any) {
       <Ticker vm={vm} />
       <AppRoutes vm={vm} />
       <ProfilePanel vm={vm} />
+      {vm.wsheetState === "open" ? (
+        <Suspense fallback={null}>
+          <WatchDetailSheet vm={vm} />
+        </Suspense>
+      ) : null}
       {vm.fund?.open ? <FundSheet vm={vm} /> : null}
       {vm.sh?.open ? <ShareSheet vm={vm} /> : null}
       {vm.ts?.open ? <TpSlSheet vm={vm} /> : null}
@@ -58,6 +69,7 @@ export function App(props: any) {
       {vm.srch?.isOpen ? <SearchPalette vm={vm} /> : null}
       <MobileBar vm={vm} />
       <button type="button" className="scrim" aria-label="Close" onClick={vm.closeAll} />
+      <PredictLayer vm={vm} />
     </div>
   );
 }

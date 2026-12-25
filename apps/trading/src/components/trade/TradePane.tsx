@@ -3,7 +3,7 @@ import type { TerminalViewModel } from "@/terminal/types";
 
 export function TradePane({ vm }: { vm: TerminalViewModel }) {
   return (
-    <aside className={vm.tradePaneCls} aria-label="Place an order">
+    <aside className={vm.tradePaneCls} aria-label="Place an Order">
       {vm.tradeShow ? <OrderForm vm={vm} /> : null}
       {vm.tradeRail ? (
         <>
@@ -11,7 +11,7 @@ export function TradePane({ vm }: { vm: TerminalViewModel }) {
             <button
               type="button"
               className="btn btn-icon sm"
-              aria-label="Show trade panel"
+              aria-label="Show Trade Panel"
               onClick={vm.expandTrade}
             >
               <svg

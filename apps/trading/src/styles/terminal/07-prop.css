@@ -32,8 +32,10 @@
   background: var(--sunken);
   text-align: left;
 }
-.pa:hover {
-  border-color: var(--line-3);
+@media (hover: hover) and (pointer: fine) {
+  .pa:hover {
+    border-color: var(--line-3);
+  }
 }
 .pa.is-on {
   border-color: var(--line-4);
@@ -75,10 +77,15 @@
   display: grid;
   place-items: center;
 }
-.pa-add:hover,
 .pa-add[aria-expanded="true"] {
   color: var(--text);
   border-color: var(--line-4);
+}
+@media (hover: hover) and (pointer: fine) {
+  .pa-add:hover {
+    color: var(--text);
+    border-color: var(--line-4);
+  }
 }
 .pp-trade {
   flex: none;
@@ -578,9 +585,11 @@
   font-size: 12px;
   font-weight: 500;
 }
-.q-toggle:hover {
-  color: var(--text);
-  background: var(--raised);
+@media (hover: hover) and (pointer: fine) {
+  .q-toggle:hover {
+    color: var(--text);
+    background: var(--raised);
+  }
 }
 .q-chev {
   transition: transform 0.15s;
@@ -609,8 +618,10 @@
   text-align: left;
   color: var(--text);
 }
-.qc:hover {
-  border-color: var(--line-4);
+@media (hover: hover) and (pointer: fine) {
+  .qc:hover {
+    border-color: var(--line-4);
+  }
 }
 .qc.is-sel {
   border-color: var(--line-4);
@@ -815,6 +826,9 @@
     height: 38px;
     margin-top: 8px;
   }
+  .tpf {
+    height: 38px;
+  }
   .tp-slider {
     margin-top: 8px;
   }
@@ -861,8 +875,10 @@
   font-weight: 400;
   color: var(--text-3);
 }
-.vsel-row:hover .vs-r small {
-  color: var(--text-2);
+@media (hover: hover) and (pointer: fine) {
+  .vsel-row:hover .vs-r small {
+    color: var(--text-2);
+  }
 }
 .vsel-row[aria-expanded="true"] .q-chev {
   transform: rotate(180deg);
@@ -906,10 +922,14 @@
   text-align: left;
   color: var(--text);
 }
-.vopt:hover .vo-name {
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .vopt:hover .vo-name {
+    color: var(--text);
+  }
+  .vopt:hover {
+    background: transparent;
+  }
 }
-.vopt:hover,
 .vopt.is-sel {
   background: transparent;
 }
@@ -1039,20 +1059,28 @@
 .pg-arrow {
   border-color: var(--line-3);
 }
-.pg-arrow:hover:not(:disabled),
-.pg-num:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .pg-arrow:hover:not(:disabled),
+  .pg-num:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .pg-arrow:disabled {
   opacity: 0.35;
   cursor: default;
 }
-.pg-num.is-on,
-.pg-num.is-on:hover {
+.pg-num.is-on {
   background: var(--text);
   color: var(--on-inv);
   font-weight: 700;
+}
+@media (hover: hover) and (pointer: fine) {
+  .pg-num.is-on:hover {
+    background: var(--text);
+    color: var(--on-inv);
+    font-weight: 700;
+  }
 }
 .pg-gap {
   min-width: 18px;

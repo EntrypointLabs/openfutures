@@ -10,11 +10,14 @@ export function PriceHero({ vm }: { vm: TerminalViewModel }) {
             type="button"
             className="m-asset"
             aria-haspopup="dialog"
-            aria-label={`Switch market, now ${vm.m?.sym ?? ""}-PERP`}
+            aria-label={`Switch market, now ${vm.m?.sym ?? ""}${vm.sfx ?? ""}`}
             onClick={vm.openMarkets}
           >
             <img className="logo" src={vm.m?.logo} alt="" />
-            <h1>{vm.m?.sym}-PERP</h1>
+            <h1>
+              {vm.m?.sym}
+              {vm.sfx}
+            </h1>
             <svg
               width="18"
               height="18"

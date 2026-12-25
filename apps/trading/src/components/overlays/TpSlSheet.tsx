@@ -4,7 +4,7 @@ export function TpSlSheet({ vm }: { vm: TerminalViewModel }) {
   return (
     <>
       <button type="button" className="fd-scrim" aria-label="Close" onClick={vm.ts?.close} />
-      <div className="fd-sheet ts-sheet" role="dialog" aria-label="Take profit and stop loss">
+      <div className="fd-sheet ts-sheet" role="dialog" aria-label="Take Profit and Stop Loss">
         <span className="hm-grab" aria-hidden="true" />
         <div className="fd-head">
           <h2>TP / SL</h2>
@@ -31,7 +31,7 @@ export function TpSlSheet({ vm }: { vm: TerminalViewModel }) {
           </span>
         </div>
         <label className="fd-lbl" htmlFor="ts-tp">
-          Take profit price
+          Take Profit Price
         </label>
         <div className="fd-amt">
           <input
@@ -46,7 +46,7 @@ export function TpSlSheet({ vm }: { vm: TerminalViewModel }) {
           <span className={`ts-est ${vm.ts?.tpCls ?? ""}`}>{vm.ts?.tpEst}</span>
         </div>
         <label className="fd-lbl" htmlFor="ts-sl">
-          Stop loss price
+          Stop Loss Price
         </label>
         <div className="fd-amt">
           <input
@@ -71,7 +71,7 @@ export function TpSlSheet({ vm }: { vm: TerminalViewModel }) {
         </p>
         <div className="ts-actions">
           <button type="button" className="hm-act" onClick={vm.ts?.clear}>
-            Clear both
+            Clear Both
           </button>
           <button
             type="button"

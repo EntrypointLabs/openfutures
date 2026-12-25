@@ -100,7 +100,7 @@ export function ChartToolbar({ vm }: { vm: TerminalViewModel }) {
                     <button
                       type="button"
                       className="ta-scrim"
-                      aria-label="Close indicators"
+                      aria-label="Close Indicators"
                       onClick={vm.ta?.toggleMenu}
                     />
                     <div className="ta-menu" role="menu" aria-label="Indicators">
@@ -137,7 +137,7 @@ export function ChartToolbar({ vm }: { vm: TerminalViewModel }) {
       ) : null}
       {vm.cvDepth ? (
         <>
-          <div className="seg-sm cv-right" role="group" aria-label="Depth range">
+          <div className="seg-sm cv-right" role="group" aria-label="Depth Range">
             <span className="cv-lbl">Range</span>
             {(vm.dz?.ranges || []).map((range: any, i: any) => (
               <Fragment key={i}>

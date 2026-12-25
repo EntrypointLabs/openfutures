@@ -9,7 +9,7 @@ export function MarketsColumn({ vm }: { vm: TerminalViewModel }) {
         <button
           type="button"
           className="btn btn-icon sm pane-tools"
-          aria-label="Close markets"
+          aria-label="Close Markets"
           onClick={vm.closeAll}
         >
           <svg
@@ -40,13 +40,17 @@ export function MarketsColumn({ vm }: { vm: TerminalViewModel }) {
         </svg>
         <input
           type="text"
-          placeholder="Search markets"
-          aria-label="Search markets"
+          placeholder="Search Markets"
+          enterKeyHint="search"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck="false"
+          aria-label="Search Markets"
           value={vm.query ?? ""}
           onChange={vm.onQuery}
         />
       </label>
-      <div className="pills" role="group" aria-label="Filter markets">
+      <div className="pills" role="group" aria-label="Filter Markets">
         {(vm.filters || []).map((filter: any, i: any) => (
           <Fragment key={i}>
             <button

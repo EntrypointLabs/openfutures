@@ -6,7 +6,7 @@ export function PositionsTab({ vm }: { vm: TerminalViewModel }) {
     <>
       {vm.hasPositions ? (
         <>
-          <div className="dt dt-pos num" role="table" aria-label="Open positions">
+          <div className="dt dt-pos num" role="table" aria-label="Open Positions">
             <div className="dt-row dt-head" role="row">
               <div role="columnheader">Market</div>
               <div role="columnheader">Side</div>
@@ -30,8 +30,7 @@ export function PositionsTab({ vm }: { vm: TerminalViewModel }) {
                       <img className="logo sm" src={position?.logo} alt="" />
                       <div>
                         <b>
-                          {position?.sym}-PERP
-                          <span className="lev">{position?.levText}</span>
+                          {position?.sym}-PERP<span className="lev">{position?.levText}</span>
                         </b>
                       </div>
                     </div>
@@ -111,7 +110,7 @@ export function PositionsTab({ vm }: { vm: TerminalViewModel }) {
       {vm.noPositions ? (
         <>
           <div className="dock-empty">
-            <b>No open positions</b>
+            <b>No Open Positions</b>
             <span>Positions you open on this account show up here.</span>
           </div>
         </>

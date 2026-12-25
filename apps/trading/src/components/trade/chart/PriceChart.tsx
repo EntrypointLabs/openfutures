@@ -9,7 +9,7 @@ export function PriceChart({ vm }: { vm: TerminalViewModel }) {
       <div className="ch-main">
         {vm.ta?.show ? (
           <>
-            <div className="ta-rail" role="toolbar" aria-label="Drawing tools">
+            <div className="ta-rail" role="toolbar" aria-label="Drawing Tools">
               {(vm.ta?.tools || []).map((tool: any, i: any) => (
                 <Fragment key={i}>
                   <button
@@ -28,8 +28,8 @@ export function PriceChart({ vm }: { vm: TerminalViewModel }) {
               <button
                 type="button"
                 className="ta-tool"
-                aria-label="Remove all drawings"
-                title="Remove all drawings"
+                aria-label="Remove All Drawings"
+                title="Remove All Drawings"
                 disabled={!!vm.ta?.noDraw}
                 onClick={vm.ta?.clear}
               >
@@ -57,7 +57,10 @@ export function PriceChart({ vm }: { vm: TerminalViewModel }) {
           <div className="tv-host" id="tv-host" aria-label={vm.chartLabel} />
           <div className={vm.chLegendCls}>
             <div className="chl-top">
-              <b>{vm.m?.sym}-PERP</b>
+              <b>
+                {vm.m?.sym}
+                {vm.sfx}
+              </b>
               <span>{vm.tfLabel}</span>
               <span>{vm.V?.name}</span>
               <i className="chl-dot" aria-hidden="true" />
@@ -108,7 +111,7 @@ export function PriceChart({ vm }: { vm: TerminalViewModel }) {
         </div>
       </div>
       <div className="ch-foot num">
-        <div className="chf-ranges" role="group" aria-label="Visible range">
+        <div className="chf-ranges" role="group" aria-label="Visible Range">
           {(vm.chRanges || []).map((chRange: any, i: any) => (
             <Fragment key={i}>
               <button

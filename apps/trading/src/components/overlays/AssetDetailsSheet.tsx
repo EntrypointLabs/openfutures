@@ -13,14 +13,16 @@ export function AssetDetailsSheet({ vm }: { vm: TerminalViewModel }) {
           <div>
             <b>{vm.asd?.name}</b>
             <span>
-              {vm.asd?.sym}-PERP<span className="mi-cat">{vm.asd?.cat}</span>
+              {vm.asd?.sym}
+              {vm.sfx}
+              <span className="mi-cat">{vm.asd?.cat}</span>
             </span>
           </div>
           <span className="asd-acts">
             <button
               type="button"
               className="btn btn-icon sm"
-              aria-label={`Add ${vm.asd?.sym ?? ""}-PERP to watchlist`}
+              aria-label={`Add ${vm.asd?.sym ?? ""}${vm.sfx ?? ""} to watchlist`}
               aria-pressed={vm.asd?.favPressed}
               onClick={vm.asd?.toggleFav}
             >
@@ -39,7 +41,7 @@ export function AssetDetailsSheet({ vm }: { vm: TerminalViewModel }) {
             <button
               type="button"
               className="btn btn-icon sm"
-              aria-label={`Share ${vm.asd?.sym ?? ""}-PERP`}
+              aria-label={`Share ${vm.asd?.sym ?? ""}${vm.sfx ?? ""}`}
               onClick={vm.asd?.share}
             >
               <svg
@@ -93,7 +95,7 @@ export function AssetDetailsSheet({ vm }: { vm: TerminalViewModel }) {
           ))}
         </dl>
         <div className="mi-venues">
-          <span>Listed on</span>
+          <span>Listed On</span>
           <span className="mi-vlogos">
             {(vm.asd?.venues || []).map((venue: any, i: any) => (
               <Fragment key={i}>
@@ -135,7 +137,8 @@ export function AssetDetailsSheet({ vm }: { vm: TerminalViewModel }) {
         </div>
         <div className="asd-cta">
           <button type="button" className="cta long" onClick={vm.asd?.trade}>
-            Trade {vm.asd?.sym}-PERP
+            Trade {vm.asd?.sym}
+            {vm.sfx}
           </button>
         </div>
       </div>

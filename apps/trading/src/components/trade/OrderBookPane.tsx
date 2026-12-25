@@ -4,7 +4,7 @@ import type { TerminalViewModel } from "@/terminal/types";
 
 export function OrderBookPane({ vm }: { vm: TerminalViewModel }) {
   return (
-    <aside className={vm.bookPaneCls} aria-label="Order book">
+    <aside className={vm.bookPaneCls} aria-label="Order Book">
       {vm.bookShow ? (
         <>
           <div className="bk-tabs">
@@ -26,7 +26,7 @@ export function OrderBookPane({ vm }: { vm: TerminalViewModel }) {
             <button
               type="button"
               className="btn btn-icon sm pane-tools"
-              aria-label="Collapse order book"
+              aria-label="Collapse Order Book"
               onClick={vm.collapseBook}
             >
               <svg
@@ -53,7 +53,7 @@ export function OrderBookPane({ vm }: { vm: TerminalViewModel }) {
               <button
                 type="button"
                 className="ctrl-btn num"
-                aria-label="Price grouping, tap to change"
+                aria-label="Price Grouping, Tap to Change"
                 onClick={vm.cycleTick}
               >
                 {vm.tickText}
@@ -73,7 +73,7 @@ export function OrderBookPane({ vm }: { vm: TerminalViewModel }) {
               <button
                 type="button"
                 className="ctrl-btn"
-                aria-label="Size unit, tap to change"
+                aria-label="Size Unit, Tap to Change"
                 onClick={vm.toggleUnit}
               >
                 {vm.unitLabel}
@@ -152,7 +152,7 @@ export function OrderBookPane({ vm }: { vm: TerminalViewModel }) {
             <button
               type="button"
               className="btn btn-icon sm"
-              aria-label="Show order book"
+              aria-label="Show Order Book"
               onClick={vm.expandBook}
             >
               <svg
@@ -169,7 +169,7 @@ export function OrderBookPane({ vm }: { vm: TerminalViewModel }) {
                 <path d="M20 4v16" />
               </svg>
             </button>
-            <span className="rail-label">Order book</span>
+            <span className="rail-label">Order Book</span>
           </div>
         </>
       ) : null}

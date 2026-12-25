@@ -18,7 +18,7 @@ export function AiLauncher({ vm }: { vm: TerminalViewModel }) {
         <button
           type="button"
           className="ail-x"
-          aria-label="Hide the assistant button"
+          aria-label="Hide the Assistant Button"
           onClick={vm.ai?.hide}
         >
           <svg

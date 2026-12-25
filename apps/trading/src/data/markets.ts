@@ -135,7 +135,7 @@ const MARKET_SEEDS: Omit<Market, "base" | "chg0">[] = [
   },
   {
     sym: "WTI",
-    name: "Crude oil",
+    name: "Crude Oil",
     price: 62.14,
     chg: -1.21,
     vol: "$96.3M",
@@ -179,7 +179,7 @@ const MARKET_SEEDS: Omit<Market, "base" | "chg0">[] = [
   },
   {
     sym: "EURUSD",
-    name: "Euro / US dollar",
+    name: "Euro / US Dollar",
     price: 1.1712,
     chg: 0.12,
     vol: "$84.2M",
@@ -190,7 +190,7 @@ const MARKET_SEEDS: Omit<Market, "base" | "chg0">[] = [
   },
   {
     sym: "GBPUSD",
-    name: "British pound / US dollar",
+    name: "British Pound / US Dollar",
     price: 1.3468,
     chg: -0.08,
     vol: "$51.6M",

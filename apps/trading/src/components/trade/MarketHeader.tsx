@@ -13,7 +13,10 @@ export function MarketHeader({ vm }: { vm: TerminalViewModel }) {
         onClick={vm.openDrawer}
       >
         <img className="logo sm" src={vm.m?.logo} alt="" />
-        <span className="ab-name">{vm.m?.sym}-PERP</span>
+        <span className="ab-name">
+          {vm.m?.sym}
+          {vm.sfx}
+        </span>
         <svg
           width="16"
           height="16"
@@ -41,7 +44,7 @@ export function MarketHeader({ vm }: { vm: TerminalViewModel }) {
       <button
         type="button"
         className="btn btn-icon sm fav"
-        aria-label="Add to watchlist"
+        aria-label="Add to Watchlist"
         aria-pressed={vm.favPressed as AriaBoolean}
         onClick={vm.toggleFav}
       >
@@ -60,7 +63,7 @@ export function MarketHeader({ vm }: { vm: TerminalViewModel }) {
       <button
         type="button"
         className="btn btn-icon sm fav share-asset"
-        aria-label={`Share ${vm.m?.sym ?? ""}-PERP`}
+        aria-label={`Share ${vm.m?.sym ?? ""}${vm.sfx ?? ""}`}
         onClick={vm.shareAsset}
       >
         <svg

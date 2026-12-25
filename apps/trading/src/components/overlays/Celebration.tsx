@@ -20,7 +20,7 @@ export function Celebration({ vm }: { vm: TerminalViewModel }) {
           <span>{vm.cel?.sub}</span>
         </div>
         <button type="button" className="ob-btn primary cel-btn" onClick={vm.cel?.close}>
-          Start trading
+          Start Trading
         </button>
       </div>
     </>

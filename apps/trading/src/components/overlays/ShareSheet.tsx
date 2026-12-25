@@ -5,7 +5,7 @@ import { LogoMark } from "@openfutures/ui";
 export function ShareSheet({ vm }: { vm: TerminalViewModel }) {
   return (
     <>
-      <button type="button" className="sh-scrim" aria-label="Close share" onClick={vm.sh?.close} />
+      <button type="button" className="sh-scrim" aria-label="Close Share" onClick={vm.sh?.close} />
       <div className="sh-dialog" role="dialog" aria-label={`Share ${vm.sh?.kindLabel ?? ""}`}>
         <span className="hm-grab" aria-hidden="true" />
         <div className="sh-headbar">
@@ -73,15 +73,15 @@ export function ShareSheet({ vm }: { vm: TerminalViewModel }) {
                   <b>OpenFutures</b>
                 </span>
                 <span className="shc-code">
-                  <small>Trade with code</small>
+                  <small>Trade With Code</small>
                   <b>{vm.sh?.code}</b>
                 </span>
               </div>
             </div>
           </div>
           <div className="sh-ctrl">
-            <span className="sh-lbl">Card style</span>
-            <div className="sh-themes" role="group" aria-label="Card style">
+            <span className="sh-lbl">Card Style</span>
+            <div className="sh-themes" role="group" aria-label="Card Style">
               {(vm.sh?.themes || []).map((theme: any, i: any) => (
                 <Fragment key={i}>
                   <button
@@ -111,7 +111,7 @@ export function ShareSheet({ vm }: { vm: TerminalViewModel }) {
                     onClick={vm.sh?.toggleUsd}
                   >
                     <span className="sw" />
-                    Dollar amounts
+                    Dollar Amounts
                   </button>
                 </div>
               </>
@@ -124,20 +124,20 @@ export function ShareSheet({ vm }: { vm: TerminalViewModel }) {
               className="sh-note"
               rows={2}
               maxLength={90}
-              placeholder="One line on why (optional)"
+              placeholder="One Line on Why (optional)"
               value={vm.sh?.note ?? ""}
               onChange={vm.sh?.onNote}
             />
-            <span className="sh-lbl">Profile photo</span>
+            <span className="sh-lbl">Profile Photo</span>
             <div className="sh-photo">
               <label className="sh-upload">
                 <input type="file" accept="image/*" onChange={vm.sh?.onPhoto} />
-                Upload photo
+                Upload Photo
               </label>
               {vm.sh?.hasCustomPic ? (
                 <>
                   <button type="button" className="sh-linkbtn" onClick={vm.sh?.removePhoto}>
-                    Use default
+                    Use Default
                   </button>
                 </>
               ) : null}

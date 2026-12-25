@@ -88,7 +88,7 @@ export function TermsStep({ vm }: { vm: TerminalViewModel }) {
             disabled={!!vm.ob?.acceptDis}
             onClick={vm.ob?.accept}
           >
-            Accept and continue
+            Accept and Continue
           </button>
         </div>
       </div>

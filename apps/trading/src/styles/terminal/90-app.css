@@ -1,0 +1,546 @@
+/* Rules for parts of this app that the design prototype does not have or that deliberately differ from it: route loading and error states, the skip link, scroll regions, search and Market Watch refinements. Loaded last so they win. */
+/* From 08-search-and-chart-views.css */
+.srch .st-tab:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+/* "Show all" is reachable with the arrow keys, so it needs its own active state. */
+.ss-more.is-active {
+  text-decoration: underline;
+}
+@keyframes flFadeA {
+  0% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes flFadeB {
+  0% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+:where(.fl-up-a, .fl-up-b, .fl-dn-a, .fl-dn-b) {
+  position: relative;
+  isolation: isolate;
+}
+.fl-up-a::before,
+.fl-up-b::before,
+.fl-dn-a::before,
+.fl-dn-b::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 2px;
+  background: var(--fl-up);
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
+}
+.fl-dn-a::before,
+.fl-dn-b::before {
+  background: var(--fl-dn);
+}
+.fl-up-a::before,
+.fl-dn-a::before {
+  animation: flFadeA 0.9s ease-out;
+}
+.fl-up-b::before,
+.fl-dn-b::before {
+  animation: flFadeB 0.9s ease-out;
+}
+/* From 13-market-watch.css */
+.pf-row:hover {
+  background: var(--hover);
+}
+
+/* From 15-controls.css */
+/* Info tip: a small (i) button whose tooltip comes from `data-tip`. */
+.lq-th > :last-child .ib::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+.ttg > button:hover:not(.is-active):not(.is-on) {
+  color: var(--text);
+}
+.ttg > button.is-active,
+.ttg > button.is-on {
+  background: var(--active);
+  color: var(--text);
+}
+.ttg > button.is-active .ms-ic,
+.ttg > button.is-on .ms-ic {
+  background: var(--text);
+  color: var(--on-inv);
+}
+/* Full-width copy of a page's view toggle, shown on phones only. */
+.ttg.mw-sticky {
+  display: flex;
+  width: auto;
+}
+.ttg.mw-sticky > button {
+  flex: 1;
+}
+@media (max-width: 767px) {
+  .ttg.mw-sticky {
+    margin: 0 -12px 12px;
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    background: color-mix(in srgb, var(--bg-m) 92%, transparent);
+  }
+}
+@media (min-width: 768px) {
+  .ttg.mw-sticky {
+    display: none;
+  }
+}
+
+/* Placeholder while a page's code loads, and the message when it fails to. */
+.app .page-loading {
+  display: block;
+}
+.page-loading .pl-logo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  min-height: 60vh;
+  color: var(--text);
+  animation: plPulse 1.6s ease-in-out infinite;
+}
+.pl-mark {
+  width: 52px;
+  height: 52px;
+  fill: currentColor;
+}
+.pl-wordmark {
+  width: 200px;
+  height: auto;
+}
+@keyframes plPulse {
+  0%,
+  100% {
+    opacity: 0.12;
+  }
+  50% {
+    opacity: 0.32;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-loading .pl-logo {
+    animation: none;
+    opacity: 0.2;
+  }
+}
+.page-error .page-inner {
+  display: grid;
+  place-items: center;
+  min-height: 60vh;
+}
+.pe-box {
+  max-width: 420px;
+  text-align: center;
+}
+.pe-box h1 {
+  margin: 0 0 8px;
+  font-size: 22px;
+}
+.pe-box p {
+  margin: 0 0 20px;
+  color: var(--text-3);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.pe-btn {
+  height: 40px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--text);
+  color: var(--on-inv);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 1000;
+  padding: 10px 14px;
+  border-radius: 4px;
+  background: var(--text);
+  color: var(--on-inv);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  transform: none;
+}
+#main:focus,
+.wsheet:focus {
+  outline: none;
+}
+
+/* Sideways-scrolling regions fade the edge that has more content. */
+.xscroll:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+.xscroll[data-more="r"] {
+  mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
+}
+.xscroll[data-more="l"] {
+  mask-image: linear-gradient(to left, #000 calc(100% - 48px), transparent);
+}
+.xscroll[data-more="l r"] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 48px,
+    #000 calc(100% - 48px),
+    transparent
+  );
+}
+
+/* Market Watch tables whose rows act as buttons: the button sits in a cell and covers the row. */
+.pf-row {
+  position: relative;
+}
+.lg-hc {
+  min-width: 0;
+  text-align: right;
+}
+.lg-hc > .lg-h {
+  display: block;
+  width: 100%;
+}
+.lg-hc > span.lg-h {
+  padding: 1px 6px;
+}
+.lg-open,
+.pf-toggle {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.lg-open {
+  display: flex;
+  font-weight: 600;
+}
+.pf-toggle {
+  width: 100%;
+  font-weight: 600;
+}
+.lg-open::after,
+.pf-toggle::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.lg-open:focus-visible,
+.pf-toggle:focus-visible {
+  outline: none;
+}
+.lg-open:focus-visible::after,
+.pf-toggle:focus-visible::after {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+/* White text on the light theme's tinted funding chips and amber latency label is unreadable. */
+.app[data-theme="light"] .fchip {
+  color: var(--text) !important;
+}
+.app[data-theme="light"] .exc-live.slow {
+  color: #8a6100;
+}
+
+@media (max-width: 767px) {
+  .cy-card .mw-card-h {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .cy-card .mw-card-h > div:first-child {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .cy-card .mw-card-a {
+    display: contents;
+  }
+}
+
+/* From 16-market-watch-v104.css */
+/* Venue Insights: two roomy cards per row (one below 1100px) replacing the compact v90 cards. */
+/* Hidden tips take no room, so they never widen a scroll container on the watch page. */
+.page-watch .ib::after {
+  display: none;
+}
+.page-watch .ib:hover::after,
+.page-watch .ib:focus-visible::after {
+  display: block;
+}
+@media (max-width: 767px) {
+  .mw-h3.h-i {
+    flex-direction: row;
+    align-items: center;
+  }
+}
+
+/* Tip placement fixes (v104 clipped these): the last KPI tile's tip opens leftwards so it stays
+   on screen, and on phones, where the KPI row scrolls sideways and cards clip their content,
+   the open tip is pinned across the screen width, above the tab bar and assistant button. */
+.mw-kpi:last-child .ib::after {
+  left: auto;
+  right: 0;
+}
+@media (max-width: 767px) {
+  .page-watch .ib::after {
+    position: fixed;
+    top: auto;
+    bottom: calc(136px + env(safe-area-inset-bottom, 0px));
+    left: 16px;
+    right: 16px;
+    width: auto;
+    max-width: none;
+    transform: none;
+  }
+}
+
+/* From 17-liquidity.css */
+/* ---- Screen ------------------------------------------------------------------------------ */
+.lq-vaults {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.lq-vaults > .mw-card {
+  margin: 0;
+}
+.lq-link:hover {
+  color: var(--text);
+}
+.lq-reset:hover {
+  color: var(--text);
+}
+.lq-h:hover {
+  color: var(--text);
+}
+.lq-btn:hover {
+  filter: brightness(1.08);
+}
+/* Info tips in the last header columns open leftwards so the card edge does not clip them. */
+.lq-th > :nth-last-child(-n + 3) .ib::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+@media (max-width: 1599px) {
+  .lq-c-asset {
+    display: none !important;
+  }
+  .lq-tr,
+  .lq-row {
+    grid-template-columns:
+      minmax(236px, 1.5fr) 92px repeat(4, minmax(100px, 1fr)) minmax(128px, 1.1fr)
+      minmax(116px, 1fr) 108px 104px;
+  }
+}
+@media (max-width: 1439px) {
+  .lq-c-range {
+    display: none !important;
+  }
+  .lq-tr,
+  .lq-row {
+    grid-template-columns:
+      minmax(220px, 1.5fr) 84px repeat(4, minmax(96px, 1fr)) minmax(112px, 1fr) 100px
+      100px;
+    column-gap: 14px;
+  }
+}
+@media (max-width: 1199px) {
+  .lq-c-0 {
+    display: none !important;
+  }
+  .lq-tr,
+  .lq-row {
+    grid-template-columns:
+      minmax(232px, 1.5fr) repeat(4, minmax(84px, 1fr)) minmax(100px, 1fr) 88px
+      100px;
+    column-gap: 12px;
+  }
+  /* Headers may wrap to two lines rather than run into the next column. */
+  .lq-th {
+    white-space: normal;
+  }
+}
+@media (max-width: 1023px) {
+  .lq-c-2,
+  .lq-c-exit {
+    display: none !important;
+  }
+  .lq-th > span:first-child,
+  .lq-row > .lq-name {
+    padding-left: 16px;
+  }
+}
+.lq-status > button {
+  height: 30px;
+}
+/* Activity: vault, date, action, amount, entry APR, penalty. */
+.lq-lr.lq-ar {
+  grid-template-columns: minmax(170px, 1.2fr) 130px 130px repeat(3, minmax(120px, 1fr));
+  min-width: 900px;
+}
+.lq-sheet .fd-head {
+  grid-template-columns: minmax(0, 1fr) 40px;
+  gap: 12px;
+}
+/* No back button on these sheets, so the title sits left instead of centred against the close. */
+.lq-sheet .fd-head h2 {
+  grid-column: 1;
+  text-align: left;
+  font-size: 20px;
+}
+.lq-sheet .obs-row {
+  gap: 16px;
+}
+.lq-sheet .fd-input:focus {
+  border-color: var(--text-3);
+}
+.lq-sheet .obs-row > span {
+  flex: none;
+  white-space: nowrap;
+}
+.lq-sheet .obs-row > b {
+  text-align: right;
+}
+.lq-sheet .cr-chips {
+  margin-top: 10px;
+}
+@media (max-width: 767px) {
+  .lq-sheet .fd-head h2 {
+    font-size: 18px;
+    text-wrap: balance;
+  }
+}
+@media (max-width: 380px) {
+  .lq-sheet .fd-head h2 {
+    font-size: 16.5px;
+  }
+}
+.lq-charts > .mw-card {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+.lq-full .lq-plot {
+  grid-template-rows: 280px 26px;
+}
+/* Fills the card when its neighbour in the row is taller (it carries a stats strip). */
+.lq-plot-tall {
+  flex: 1;
+  grid-template-rows: minmax(220px, 1fr) 26px;
+}
+.lq-traders .wfilter {
+  display: flex;
+  align-items: center;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--line-2);
+}
+.lq-traders .pv-table {
+  min-width: 720px;
+}
+.lq-traders .pv-tr {
+  padding: 0 24px;
+}
+.lq-traders .pv-th .th-i {
+  justify-content: flex-end;
+}
+.lq-traders .pgx {
+  padding: 14px 24px;
+}
+
+@media (max-width: 1279px) {
+  .lq-plot-tall {
+    grid-template-rows: 220px 26px;
+  }
+}
+
+/* ---- Phones ------------------------------------------------------------------------------ */
+
+@media (max-width: 767px) {
+  /* This page keeps a 16px gutter on phones; full-bleed strips cancel exactly that. */
+  .page-liq .ttg.mw-sticky {
+    margin: 0 -16px 14px;
+  }
+  .lq-vaults {
+    gap: 14px;
+  }
+  .lq-c-0,
+  .lq-c-2,
+  .lq-c-range,
+  .lq-c-exit {
+    display: flex !important;
+  }
+
+  /* The trade screen hides its dock on phones; this one holds the user's deposits. */
+  .page-liq .lq-dock {
+    display: flex !important;
+  }
+  .lq-status {
+    display: flex;
+  }
+  .lq-status > button {
+    flex: 1;
+  }
+  .lq-lr.lq-ar {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px 12px;
+    min-width: 0;
+    padding: 14px 16px;
+  }
+  .lq-lr .lq-act .lq-btn {
+    flex: 1;
+    height: 40px;
+  }
+  .lq-card .pgx,
+  .lq-dock .pgx {
+    padding: 12px 16px;
+  }
+  .lq-plot.nolabels {
+    grid-template-columns: 0 minmax(0, 1fr);
+    grid-template-rows: 180px 26px;
+    padding: 10px 12px 0;
+  }
+  .lq-full .lq-plot {
+    grid-template-rows: 200px 26px;
+  }
+  .lq-chart .mwc-tip.side-l,
+  .lq-chart .mwc-tip.side-r {
+    left: 6px !important;
+    right: 6px;
+    top: 6px;
+    min-width: 0;
+    max-width: none;
+    transform: none;
+  }
+}

@@ -23,7 +23,7 @@ export function DetailNav({ vm }: { vm: TerminalViewModel }) {
         <button
           type="button"
           className="btn btn-icon"
-          aria-label={`Share ${vm.m?.sym ?? ""}-PERP`}
+          aria-label={`Share ${vm.m?.sym ?? ""}${vm.sfx ?? ""}`}
           onClick={vm.shareAsset}
         >
           <svg
@@ -44,7 +44,7 @@ export function DetailNav({ vm }: { vm: TerminalViewModel }) {
         <button
           type="button"
           className="btn btn-icon"
-          aria-label="Add to watchlist"
+          aria-label="Add to Watchlist"
           aria-pressed={vm.favPressed as AriaBoolean}
           onClick={vm.toggleFav}
         >

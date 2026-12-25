@@ -7,7 +7,7 @@ export function OrdersTab({ vm }: { vm: TerminalViewModel }) {
     <>
       {vm.hasOrders ? (
         <>
-          <div className="dt dt-ord num" role="table" aria-label="Open orders">
+          <div className="dt dt-ord num" role="table" aria-label="Open Orders">
             <div className="dt-row dt-head" role="row">
               <div role="columnheader">Market</div>
               <div role="columnheader">Side</div>
@@ -29,7 +29,10 @@ export function OrdersTab({ vm }: { vm: TerminalViewModel }) {
                     <div className="mcell">
                       <img className="logo sm" src={order?.logo} alt="" />
                       <div>
-                        <b>{order?.sym}-PERP</b>
+                        <b>
+                          {order?.sym}
+                          {vm.sfx}
+                        </b>
                       </div>
                     </div>
                   </div>
@@ -74,7 +77,7 @@ export function OrdersTab({ vm }: { vm: TerminalViewModel }) {
                       <button
                         type="button"
                         className="mini mini-ic"
-                        aria-label={`Share ${order?.sym ?? ""}-PERP order`}
+                        aria-label={`Share ${order?.sym ?? ""}${vm.sfx ?? ""} order`}
                         onClick={order?.share}
                       >
                         <svg
@@ -106,7 +109,7 @@ export function OrdersTab({ vm }: { vm: TerminalViewModel }) {
       {vm.noOrders ? (
         <>
           <div className="dock-empty">
-            <b>No open orders</b>
+            <b>No Open Orders</b>
             <span>Limit orders waiting to fill show up here.</span>
           </div>
         </>

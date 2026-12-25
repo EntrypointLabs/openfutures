@@ -20,7 +20,7 @@ export function buildOrderBook(market: Market, venue: Venue) {
   let askPrice = mid * (1 + halfSpread / 10000);
   let bidPrice = mid * (1 - halfSpread / 10000);
   const liveRng = seededRandom(hashString(market.sym + venue.id + Math.floor(Date.now() / 1000)));
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 48; i++) {
     asks.push({
       p: askPrice,
       usd:

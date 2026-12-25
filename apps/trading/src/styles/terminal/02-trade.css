@@ -183,8 +183,10 @@
   font-weight: 500;
   white-space: nowrap;
 }
-.tab:hover {
-  color: var(--text-2);
+@media (hover: hover) and (pointer: fine) {
+  .tab:hover {
+    color: var(--text-2);
+  }
 }
 .tab.is-active {
   color: var(--text);
@@ -314,8 +316,10 @@
   color: var(--text-3);
   font-weight: 600;
 }
-.seg button:hover {
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .seg button:hover {
+    color: var(--text);
+  }
 }
 .seg .is-long {
   background: var(--text);
@@ -325,9 +329,11 @@
   background: #d7303a;
   color: #fff;
 }
-.seg .is-long:hover,
-.seg .is-short:hover {
-  color: var(--on-inv);
+@media (hover: hover) and (pointer: fine) {
+  .seg .is-long:hover,
+  .seg .is-short:hover {
+    color: var(--on-inv);
+  }
 }
 .otypes {
   display: flex;
@@ -397,8 +403,10 @@
   font-size: 12px;
   font-weight: 500;
 }
-.chip:hover {
-  border-color: var(--line-4);
+@media (hover: hover) and (pointer: fine) {
+  .chip:hover {
+    border-color: var(--line-4);
+  }
 }
 .lev-val {
   font-size: 16px;
@@ -462,8 +470,10 @@
   font-weight: 600;
   white-space: nowrap;
 }
-.nudge button:hover {
-  background: var(--hover);
+@media (hover: hover) and (pointer: fine) {
+  .nudge button:hover {
+    background: var(--hover);
+  }
 }
 .cta {
   width: 100%;
@@ -555,15 +565,24 @@
   background: var(--strong);
   transform: translate(-50%, -50%);
 }
-.handle-h:hover:before,
 .handle-h.is-active:before,
 .handle-h:focus-visible:before {
   height: 3px;
   background: var(--text);
 }
-.handle-h:hover span,
+@media (hover: hover) and (pointer: fine) {
+  .handle-h:hover:before {
+    height: 3px;
+    background: var(--text);
+  }
+}
 .handle-h.is-active span {
   background: var(--text);
+}
+@media (hover: hover) and (pointer: fine) {
+  .handle-h:hover span {
+    background: var(--text);
+  }
 }
 .handle-h:focus-visible {
   outline: none;
@@ -644,8 +663,10 @@
 .dt-row > div:first-child {
   text-align: left;
 }
-.dt-row:not(.dt-head):hover {
-  background: var(--raised);
+@media (hover: hover) and (pointer: fine) {
+  .dt-row:not(.dt-head):hover {
+    background: var(--raised);
+  }
 }
 .dt-head {
   position: sticky;
@@ -658,19 +679,22 @@
   color: var(--text-3);
 }
 .dt-pos .dt-row {
-  grid-template-columns:
-    minmax(170px, 1.6fr) 92px minmax(110px, 1fr) repeat(6, minmax(84px, 1fr))
-    minmax(100px, 1fr) 186px;
+  grid-template-columns: minmax(170px, 1.6fr) 92px minmax(110px, 1fr) repeat(
+      6,
+      minmax(84px, 1fr)
+    ) minmax(100px, 1fr) 186px;
 }
 .dt-ord .dt-row {
-  grid-template-columns:
-    minmax(170px, 1.6fr) 92px minmax(110px, 1fr) 70px repeat(3, minmax(90px, 1fr))
-    110px 110px 126px;
+  grid-template-columns: minmax(170px, 1.6fr) 92px minmax(110px, 1fr) 70px repeat(
+      3,
+      minmax(90px, 1fr)
+    ) 110px 110px 126px;
 }
 .dt-hist .dt-row {
-  grid-template-columns:
-    110px minmax(140px, 1.3fr) minmax(110px, 1fr) 110px repeat(3, minmax(90px, 1fr))
-    minmax(100px, 1fr) 52px;
+  grid-template-columns: 110px minmax(140px, 1.3fr) minmax(110px, 1fr) 110px repeat(
+      3,
+      minmax(90px, 1fr)
+    ) minmax(100px, 1fr) 52px;
 }
 .mcell {
   display: flex;
@@ -769,16 +793,10 @@
 }
 .sr {
   position: absolute;
-  top: 0;
-  left: 0;
   width: 1px;
   height: 1px;
-  margin: -1px;
-  padding: 0;
-  border: 0;
   overflow: hidden;
   clip: rect(0 0 0 0);
-  clip-path: inset(50%);
   white-space: nowrap;
 }
 .tb-count:empty {

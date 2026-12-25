@@ -52,7 +52,7 @@ export function FundSheet({ vm }: { vm: TerminalViewModel }) {
               <button type="button" className="fd-opt" onClick={vm.fund?.pickCrypto}>
                 <span className="fd-txt">
                   <b>Crypto</b>
-                  <small>Receive USDC from any wallet</small>
+                  <small>Receive USDC From Any Wallet</small>
                 </span>
                 <span className="fd-ic">
                   <svg
@@ -77,7 +77,7 @@ export function FundSheet({ vm }: { vm: TerminalViewModel }) {
                   <b>
                     Apple Pay<span className="fd-badge">New</span>
                   </b>
-                  <small>Buy USDC instantly, no wallet needed</small>
+                  <small>Buy USDC Instantly, No Wallet Needed</small>
                 </span>
                 <span className="fd-ic">
                   <svg width="58" height="34" viewBox="0 4.5 24 15" aria-hidden="true">
@@ -90,8 +90,8 @@ export function FundSheet({ vm }: { vm: TerminalViewModel }) {
               </button>
               <button type="button" className="fd-opt" onClick={vm.fund?.soon}>
                 <span className="fd-txt">
-                  <b>Debit card</b>
-                  <small>Deposit cash with a debit card</small>
+                  <b>Debit Card</b>
+                  <small>Deposit Cash With a Debit Card</small>
                 </span>
                 <span className="fd-ic">
                   <svg
@@ -129,7 +129,7 @@ export function FundSheet({ vm }: { vm: TerminalViewModel }) {
               </button>
               <button type="button" className="fd-opt" onClick={vm.fund?.soon}>
                 <span className="fd-txt">
-                  <b>Exchanges and apps</b>
+                  <b>Exchanges and Apps</b>
                   <small>Coinbase, Binance, Cash App</small>
                 </span>
                 <span className="fd-ic">
@@ -168,8 +168,8 @@ export function FundSheet({ vm }: { vm: TerminalViewModel }) {
             <div className="fd-list">
               <button type="button" className="fd-opt" onClick={vm.fund?.pickCrypto}>
                 <span className="fd-txt">
-                  <b>Crypto wallet</b>
-                  <small>Send USDC to any address</small>
+                  <b>Crypto Wallet</b>
+                  <small>Send USDC to Any Address</small>
                 </span>
                 <span className="fd-ic">
                   <svg
@@ -191,7 +191,7 @@ export function FundSheet({ vm }: { vm: TerminalViewModel }) {
               </button>
               <button type="button" className="fd-opt" onClick={vm.fund?.soon}>
                 <span className="fd-txt">
-                  <b>Bank account</b>
+                  <b>Bank Account</b>
                   <small>Cash out to your bank in 1 to 2 days</small>
                 </span>
                 <span className="fd-ic">
@@ -212,7 +212,7 @@ export function FundSheet({ vm }: { vm: TerminalViewModel }) {
               </button>
               <button type="button" className="fd-opt" onClick={vm.fund?.soon}>
                 <span className="fd-txt">
-                  <b>Exchanges and apps</b>
+                  <b>Exchanges and Apps</b>
                   <small>Coinbase, Binance</small>
                 </span>
                 <span className="fd-ic">
@@ -284,7 +284,7 @@ export function FundSheet({ vm }: { vm: TerminalViewModel }) {
               {vm.fund?.isWd ? (
                 <>
                   <label className="fd-lbl" htmlFor="wd-addr">
-                    Destination address
+                    Destination Address
                   </label>
                   <input
                     id="wd-addr"

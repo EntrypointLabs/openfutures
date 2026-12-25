@@ -22,9 +22,9 @@ export function FundingChart({ vm }: { vm: TerminalViewModel }) {
         <span className="cz-src">
           <span className="cz-win">{vm.fz?.win}</span>
           <i className="cz-key pos" />
-          Longs pay
+          Longs Pay
           <i className="cz-key neg" />
-          Shorts pay
+          Shorts Pay
           <i className="cz-key px" />
           Price
         </span>
@@ -69,7 +69,7 @@ export function FundingChart({ vm }: { vm: TerminalViewModel }) {
               strokeWidth="1.3"
               strokeLinejoin="round"
               vectorEffect="non-scaling-stroke"
-              style={{ fill: "none", stroke: "#e8dcc0" }}
+              style={{ fill: "none", stroke: "var(--text-2)" }}
             />
           </svg>
           <span className="cz-pl top num">${vm.fz?.pHi}</span>
@@ -80,7 +80,7 @@ export function FundingChart({ vm }: { vm: TerminalViewModel }) {
               <div
                 className="cz-dot"
                 style={parseStyle(
-                  `left: ${vm.fz?.hx ?? ""}%; top: ${vm.fz?.hpy ?? ""}%; background: #e8dcc0`,
+                  `left: ${vm.fz?.hx ?? ""}%; top: ${vm.fz?.hpy ?? ""}%; background: var(--text-2)`,
                 )}
               />
               <div
